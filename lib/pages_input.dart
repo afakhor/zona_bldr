@@ -343,8 +343,17 @@ class _LaporanPageState extends State<LaporanPage> {
             color: tema.latar,
             padding: const EdgeInsets.all(18),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Laporan Performa ${atlet.nama}',
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+              Row(children: [
+                Image.asset('assets/images/logo.png', width: 52, height: 52,
+                    errorBuilder: (_, __, ___) =>
+                        const Icon(Icons.sports_martial_arts, size: 44)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text('Laporan Performa ${atlet.nama}',
+                      style: const TextStyle(
+                          fontSize: 22, fontWeight: FontWeight.w900)),
+                ),
+              ]),
               Text('${atlet.level.label} · ${fmtTanggal(DateTime.now())} · total ${profil.totalSesi} sesi',
                   style: const TextStyle(fontSize: 14)),
               const SizedBox(height: 12),
@@ -354,6 +363,29 @@ class _LaporanPageState extends State<LaporanPage> {
               const SizedBox(height: 12),
               const Text('Profil Biomotorik (Radar)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
               RadarChart(atlet: profil.radar, timLain: profil.radarTimLain),
+
+              const SizedBox(height: 12),
+              const Text('Review Grafik',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              Builder(builder: (context) {
+                final review = buatReview(
+                    profil: profil,
+                    sesiAtlet: store.sesiAtlet(atlet.id),
+                    master: store.latihan);
+                Widget bagian(String judul, String isi) => Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text('$judul: $isi',
+                          style: const TextStyle(fontSize: 13.5)),
+                    );
+                return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      bagian('Latihan (Input)', review.input),
+                      bagian('Proses', review.proses),
+                      bagian('Progres (Output)', review.progres),
+                      bagian('Cara Capai Target', review.capaiTarget),
+                    ]);
+              }),
               const SizedBox(height: 12),
               const Text('Sesi Terakhir & Rumus Skor', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
               const Text('Skor = hasil dibanding target level, skala 0-120% (100 = target).',

@@ -34,9 +34,6 @@ Future<void> sinkronWidget(AppStore store) async {
           RadarChart(atlet: profil.radar, timLain: profil.radarTimLain),
           700, 380);
       final terakhir = profil.sesiTerakhir;
-      final kuat = profil.dimensiTerkuat;
-      final lemah = profil.dimensiTerlemah;
-      final tren = profil.tren;
       daftar.add({
         'id': a.id,
         'nama': a.nama,
@@ -47,13 +44,11 @@ Future<void> sinkronWidget(AppStore store) async {
             ? 'Belum ada sesi · tap + untuk input'
             : '${terakhir.namaLatihan} ${skorSesi(terakhir).round()}% · '
                 '${_tgl(terakhir.tanggal)}',
-        'info': [
-          if (kuat != null) 'Terkuat ${kDimensiRadar[kuat]}',
-          if (lemah != null && lemah != kuat) 'Terlemah ${kDimensiRadar[lemah]}',
-          if (tren != null)
-            'Tren ${tren >= 0 ? 'naik' : 'turun'} ${tren.abs().round()} poin',
-          'n=${profil.totalSesi} sesi',
-        ].join(' · '),
+        'info': buatReview(
+                profil: profil,
+                sesiAtlet: store.sesiAtlet(a.id),
+                master: store.latihan)
+            .ringkasWidget,
       });
     }
     final snapshot = {

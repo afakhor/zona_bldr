@@ -98,7 +98,7 @@ class _SplashSekaliState extends State<SplashSekali> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 1200), _masuk);
+    _timer = Timer(const Duration(milliseconds: 1000), _masuk);
   }
 
   void _masuk() {
@@ -122,8 +122,8 @@ class _SplashSekaliState extends State<SplashSekali> {
         child: tema.latarBuilder(
           child: Center(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Image.asset('assets/images/splash.png',
-                  width: MediaQuery.of(context).size.width * 0.62,
+              Image.asset('assets/images/logo.png',
+                  width: MediaQuery.of(context).size.width * 0.58,
                   errorBuilder: (_, __, ___) => const Icon(
                       Icons.sports_martial_arts, size: 110, color: WarnaGrafik.atlet)),
               const SizedBox(height: 16),
@@ -163,6 +163,12 @@ class _ShellState extends State<Shell> {
     final tema = temaDariId(store.temaId);
     return Scaffold(
       appBar: AppBar(
+        leading: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Image.asset('assets/images/logo.png',
+              errorBuilder: (_, __, ___) =>
+                  const Icon(Icons.sports_martial_arts)),
+        ),
         title: const Text('Zona Beladiri'),
         actions: [
           IconButton(

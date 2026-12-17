@@ -39,9 +39,9 @@ flutter_launcher_icons:
 
 flutter_native_splash:
   color: "#FFFDF9"
-  image: "assets/images/splash.png"
+  image: "assets/images/logo.png"
   android: true
   ios: false
   android_12:
-    image: "assets/images/splash.png"
+    image: "assets/images/logo.png"
     color: "#FFFDF9"

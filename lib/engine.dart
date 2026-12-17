@@ -291,3 +291,184 @@ double? penurunanSet(List<double> sets) {
   if (sets.length < 2 || sets.first <= 0) return null;
   return (1 - sets.last / sets.first) * 100;
 }
+
+// ===== Review grafik: input -> proses -> progres -> cara capai target =====
+// Bahasa sederhana untuk orang tua, dihitung dari sesi mentah yang sama.
+// Perkiraan hanya diberikan bila tren datanya cukup; selain itu jujur
+// dinyatakan data belum cukup, tidak dikarang.
+class ReviewAtlet {
+  final String input;
+  final String proses;
+  final String progres;
+  final String capaiTarget;
+  final String ringkasWidget; // 1 baris terpenting untuk widget
+  const ReviewAtlet({
+    required this.input,
+    required this.proses,
+    required this.progres,
+    required this.capaiTarget,
+    required this.ringkasWidget,
+  });
+}
+
+String _tglSingkat(DateTime t) => '${t.day}/${t.month}/${t.year}';
+
+ReviewAtlet buatReview({
+  required ProfilAtlet profil,
+  required List<Sesi> sesiAtlet,
+  required List<Latihan> master,
+}) {
+  final sesi = _urut(sesiAtlet);
+  if (sesi.isEmpty) {
+    const belum = 'Belum ada sesi tercatat. Input sesi pertama agar review '
+        'terbentuk dari data nyata.';
+    return const ReviewAtlet(
+      input: belum,
+      proses: belum,
+      progres: belum,
+      capaiTarget:
+          'Mulai dari satu latihan dasar 2-3 kali seminggu, naik bertahap '
+          'sekitar 5-10% per minggu.',
+      ringkasWidget: 'Belum ada sesi · tap + untuk input',
+    );
+  }
+
+  // INPUT: sesi terakhir + latihan paling sering.
+  final terakhir = sesi.last;
+  final hitungLatihan = <String, int>{};
+  for (final s in sesi) {
+    hitungLatihan[s.namaLatihan] = (hitungLatihan[s.namaLatihan] ?? 0) + 1;
+  }
+  final tersering = hitungLatihan.entries.reduce(
+      (a, b) => b.value > a.value ? b : a);
+  final input = 'Sesi terakhir ${terakhir.namaLatihan} '
+      '${skorSesi(terakhir).round()}% (${_tglSingkat(terakhir.tanggal)}). '
+      'Latihan paling sering: ${tersering.key} (${tersering.value}x). '
+      'Total ${sesi.length} sesi tercatat.';
+
+  // PROSES: konsistensi (lebar IQR komponen yang cukup data), tren
+  // sesi terakhir dibanding nilai tengah komponennya.
+  final iqrCukup = profil.box
+      .where((b) => b.cukup)
+      .map((b) => b.q3 - b.q1)
+      .toList();
+  String konsistensi;
+  if (iqrCukup.isEmpty) {
+    konsistensi = 'Konsistensi belum bisa dinilai: belum ada komponen '
+        'dengan minimal 5 sesi.';
+  } else {
+    final rataIqr = iqrCukup.reduce((a, b) => a + b) / iqrCukup.length;
+    final kata = rataIqr <= 15
+        ? 'stabil'
+        : rataIqr <= 30
+            ? 'cukup stabil'
+            : 'masih naik-turun';
+    konsistensi = 'Hasil latihan tergolong $kata '
+        '(sebaran tengah rata-rata ${rataIqr.round()} poin).';
+  }
+  final boxTerakhir = profil.box[petaKlasifikasi(terakhir.klasifikasi)[0]];
+  final vsMedian = skorSesi(terakhir) - boxTerakhir.median;
+  final trenTxt = boxTerakhir.n < 3
+      ? 'Sesi terakhir belum cukup pembanding untuk dinilai trennya.'
+      : 'Sesi terakhir ${vsMedian >= 0 ? 'di atas' : 'di bawah'} nilai '
+          'tengah komponennya sebesar ${vsMedian.abs().round()} poin.';
+  final proses = '$konsistensi $trenTxt';
+
+  // PROGRES: terkuat/terlemah radar + perubahan vs periode sebelumnya.
+  final kuat = profil.dimensiTerkuat;
+  final lemah = profil.dimensiTerlemah;
+  final progresBuf = StringBuffer();
+  if (kuat != null) {
+    progresBuf.write('Terkuat ${kDimensiRadar[kuat]} '
+        '${profil.radar[kuat]!.round()}% dari target. ');
+  }
+  if (lemah != null && lemah != kuat) {
+    progresBuf.write('Terlemah ${kDimensiRadar[lemah]} '
+        '${profil.radar[lemah]!.round()}% dari target. ');
+  }
+  if (profil.tren == null) {
+    progresBuf.write('Perubahan antar-periode belum bisa dinilai '
+        '(data belum cukup).');
+  } else {
+    progresBuf.write('Dibanding periode sebelumnya, rata-rata skor '
+        '${profil.tren! >= 0 ? 'naik' : 'turun'} '
+        '${profil.tren!.abs().round()} poin.');
+  }
+
+  // CARA CAPAI TARGET: kekurangan poin dimensi terlemah, latihan master
+  // terkait, kenaikan bertahap, perkiraan sesi hanya bila tren cukup.
+  String capai;
+  String ringkas;
+  if (lemah == null) {
+    capai = 'Belum ada dimensi terukur. Lengkapi sesi beberapa komponen '
+        'dulu agar target berikutnya jelas.';
+    ringkas = 'Fokus: lengkapi sesi komponen dasar';
+  } else {
+    final skorLemah = profil.radar[lemah]!;
+    final kurang = math.max(0, 100 - skorLemah);
+    final kandidat = master
+        .where((l) => petaKlasifikasi(l.klasifikasi)[1] == lemah)
+        .toList();
+    final namaLatihan = kandidat.isEmpty
+        ? 'latihan komponen ${kDimensiRadar[lemah]}'
+        : kandidat.first.nama;
+    if (kurang <= 0) {
+      capai = '${kDimensiRadar[lemah]} sudah mencapai target '
+          '(${skorLemah.round()}%). Pertahankan dengan $namaLatihan '
+          '1-2 kali seminggu, lalu naikkan target level berikutnya '
+          'bila pelatih menilai siap.';
+      ringkas = 'Target ${kDimensiRadar[lemah]} tercapai · pertahankan';
+    } else {
+      // Tren skor dimensi terlemah: kemiringan sesi terakhir (maks 8).
+      final skorDim = sesi
+          .where((s) => petaKlasifikasi(s.klasifikasi)[1] == lemah)
+          .map(skorSesi)
+          .toList();
+      String perkiraan;
+      if (skorDim.length < 5) {
+        perkiraan = 'Perkiraan berapa sesi lagi mencapai target belum '
+            'bisa dihitung: data dimensi ini baru ${skorDim.length} sesi '
+            '(perlu minimal 5).';
+      } else {
+        final ambil = skorDim.length <= 8
+            ? skorDim
+            : skorDim.sublist(skorDim.length - 8);
+        final n = ambil.length;
+        final rataX = (n - 1) / 2;
+        final rataY = ambil.reduce((a, b) => a + b) / n;
+        var pembilang = 0.0, penyebut = 0.0;
+        for (var i = 0; i < n; i++) {
+          pembilang += (i - rataX) * (ambil[i] - rataY);
+          penyebut += (i - rataX) * (i - rataX);
+        }
+        final slope = penyebut == 0 ? 0.0 : pembilang / penyebut;
+        if (slope <= 0.5) {
+          perkiraan = 'Tren dimensi ini belum naik cukup jelas untuk '
+              'memperkirakan kapan target tercapai; fokus dulu pada '
+              'konsistensi latihannya.';
+        } else {
+          final est = (kurang / slope).ceil();
+          perkiraan = 'Bila kenaikan terakhir berlanjut '
+              '(sekitar ${slope.toStringAsFixed(1).replaceAll('.', ',')} '
+              'poin per sesi), target diperkirakan tercapai dalam '
+              'kurang lebih $est sesi lagi. Ini perkiraan dari data, '
+              'bukan janji.';
+        }
+      }
+      capai = 'Kekurangan ke target: ${kurang.round()} poin pada '
+          '${kDimensiRadar[lemah]}. Langkah berikutnya: $namaLatihan '
+          '2-3 kali seminggu, naikkan beban/hasil bertahap sekitar '
+          '5-10% per minggu, istirahat cukup antar-sesi. $perkiraan';
+      ringkas = 'Fokus ${kDimensiRadar[lemah]} ${skorLemah.round()}% · '
+          '$namaLatihan 2-3x/minggu, naik 5-10%';
+    }
+  }
+
+  return ReviewAtlet(
+    input: input,
+    proses: proses,
+    progres: progresBuf.toString().trim(),
+    capaiTarget: capai,
+    ringkasWidget: ringkas,
+  );
+}

@@ -94,6 +94,45 @@ class DashboardPage extends StatelessWidget {
                   ]),
         ),
       ),
+
+      const SizedBox(height: 12),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Builder(builder: (context) {
+            final review = buatReview(
+                profil: profil,
+                sesiAtlet: store.sesiAtlet(atlet.id),
+                master: store.latihan);
+            Widget bagian(String judul, String isi) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(judul,
+                            style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w900,
+                                color: WarnaGrafik.atlet)),
+                        const SizedBox(height: 2),
+                        Text(isi, style: const TextStyle(fontSize: 15)),
+                      ]),
+                );
+            return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Review Grafik',
+                      style:
+                          TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 10),
+                  bagian('Latihan (Input)', review.input),
+                  bagian('Proses', review.proses),
+                  bagian('Progres (Output)', review.progres),
+                  bagian('Cara Capai Target', review.capaiTarget),
+                ]);
+          }),
+        ),
+      ),
       const SizedBox(height: 12),
       Card(
         child: Padding(

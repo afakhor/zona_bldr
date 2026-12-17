@@ -101,6 +101,10 @@ class WidgetProvider : HomeWidgetProvider() {
             views.setTextViewText(R.id.widget_toggle, if (mode == "box") "Radar" else "Boxplot")
             views.setTextViewText(R.id.widget_update, if (update.isEmpty()) "" else "update $update")
 
+            views.setOnClickPendingIntent(
+                R.id.widget_logo,
+                bukaApp(context, "dashboard", atlet?.optString("id"), 6)
+            )
             views.setOnClickPendingIntent(R.id.widget_prev, broadcast(context, ACTION_PREV, 1))
             views.setOnClickPendingIntent(R.id.widget_next, broadcast(context, ACTION_NEXT, 2))
             views.setOnClickPendingIntent(R.id.widget_toggle, broadcast(context, ACTION_TOGGLE, 3))

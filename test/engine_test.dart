@@ -126,4 +126,40 @@ void main() {
     expect(parseSets('abc'), isNull);
     expect(parseSets('0'), isNull);
   });
+
+  test('review: data belum cukup dinyatakan jujur, tanpa perkiraan karangan', () {
+    final sesiAtlet = [
+      sesi('a', 'MUSCULAR ENDURANCE', [20, 18, 15], hari: 1),
+      sesi('a', 'MUSCULAR ENDURANCE', [21, 19, 16], hari: 2),
+    ];
+    final profil = hitungProfil('a', sesiAtlet);
+    final review = buatReview(
+        profil: profil, sesiAtlet: sesiAtlet, master: latihanBawaan());
+    expect(review.input, contains('Total 2 sesi'));
+    expect(review.capaiTarget, contains('belum'));
+    expect(review.capaiTarget, contains('5-10%'));
+    expect(review.ringkasWidget, contains('Fokus'));
+  });
+
+  test('review: tren cukup memberi perkiraan sesi ke target', () {
+    // Skor naik 40 -> 75 dalam 6 sesi dimensi MUSC END (target 75).
+    final totals = [30.0, 37.5, 45.0, 52.5, 60.0, 56.25];
+    final sesiAtlet = [
+      for (var i = 0; i < totals.length; i++)
+        sesi('a', 'MUSCULAR ENDURANCE', [totals[i]], hari: i + 1),
+    ];
+    final profil = hitungProfil('a', sesiAtlet);
+    final review = buatReview(
+        profil: profil, sesiAtlet: sesiAtlet, master: latihanBawaan());
+    expect(review.capaiTarget, contains('diperkirakan'));
+    expect(review.proses, contains('stabil'));
+  });
+
+  test('review: tanpa sesi tidak mengarang angka', () {
+    final profil = hitungProfil('a', const []);
+    final review = buatReview(
+        profil: profil, sesiAtlet: const [], master: latihanBawaan());
+    expect(review.input, contains('Belum ada sesi'));
+    expect(review.ringkasWidget, contains('Belum ada sesi'));
+  });
 }
