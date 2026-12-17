@@ -83,7 +83,9 @@ class _ZonaAppState extends State<ZonaApp> {
   }
 }
 
-/// Splash Wingchun hanya SEKALI saat aplikasi dibuka (~1,2 dtk, tap = skip).
+/// Splash DUA tahap hanya SEKALI saat aplikasi dibuka:
+/// tahap 1 lambang BABE CLUB 5 detik, tahap 2 Heru Wingchun
+/// "Selamat Datang" 4 detik, lalu masuk. Tap layar = langsung masuk.
 class SplashSekali extends StatefulWidget {
   final AppStore store;
   final GlobalKey<_ShellState> shellKey;
@@ -93,15 +95,24 @@ class SplashSekali extends StatefulWidget {
 }
 
 class _SplashSekaliState extends State<SplashSekali> {
+  int _tahap = 1;
   bool _lewat = false;
   Timer? _timer;
+
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 1000), _masuk);
+    _timer = Timer(const Duration(seconds: 5), _keTahapDua);
+  }
+
+  void _keTahapDua() {
+    if (!mounted || _lewat) return;
+    setState(() => _tahap = 2);
+    _timer = Timer(const Duration(seconds: 4), _masuk);
   }
 
   void _masuk() {
+    _timer?.cancel();
     if (mounted && !_lewat) setState(() => _lewat = true);
   }
 
@@ -114,26 +125,62 @@ class _SplashSekaliState extends State<SplashSekali> {
   @override
   Widget build(BuildContext context) {
     if (_lewat) return Shell(key: widget.shellKey, store: widget.store);
-    final tema = temaDariId(widget.store.temaId);
+    final ukuran = MediaQuery.of(context).size;
+    // Latar krem sama dengan native splash: menyatu, bukan splash ketiga.
     return Scaffold(
-      backgroundColor: tema.latar,
+      backgroundColor: const Color(0xFFFFFDF9),
       body: GestureDetector(
         onTap: _masuk,
-        child: tema.latarBuilder(
-          child: Center(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Image.asset('assets/images/logo.png',
-                  width: MediaQuery.of(context).size.width * 0.58,
-                  errorBuilder: (_, __, ___) => const Icon(
-                      Icons.sports_martial_arts, size: 110, color: WarnaGrafik.atlet)),
-              const SizedBox(height: 16),
-              const Text('Zona Beladiri',
-                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
-              const Text('Papan Performa Member', style: TextStyle(fontSize: 16)),
-              const SizedBox(height: 10),
-              const Text('dibuat oleh Heru Wingchun.Hapki!!!',
-                  style: TextStyle(fontSize: 14, fontStyle: FontStyle.italic)),
-            ]),
+        behavior: HitTestBehavior.opaque,
+        child: SafeArea(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 600),
+            child: _tahap == 1
+                ? Center(
+                    key: const ValueKey('splash-babe-club'),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Image.asset('assets/images/logo.png',
+                          width: ukuran.width * 0.72,
+                          errorBuilder: (_, __, ___) => const Icon(
+                              Icons.sports_martial_arts,
+                              size: 140,
+                              color: WarnaGrafik.atlet)),
+                      const SizedBox(height: 18),
+                      const Text('Zona Beladiri',
+                          style: TextStyle(
+                              fontSize: 30, fontWeight: FontWeight.w900)),
+                      const Text('Papan Performa Member',
+                          style: TextStyle(fontSize: 16)),
+                    ]),
+                  )
+                : Center(
+                    key: const ValueKey('splash-heru-wingchun'),
+                    child: SingleChildScrollView(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(24),
+                          child: Image.asset('assets/images/splash.png',
+                              height: ukuran.height * 0.52,
+                              width: ukuran.width * 0.78,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Image.asset(
+                                  'assets/images/logo.png',
+                                  width: ukuran.width * 0.6)),
+                        ),
+                        const SizedBox(height: 20),
+                        const Text('Heru Wingchun',
+                            style: TextStyle(
+                                fontSize: 32, fontWeight: FontWeight.w900)),
+                        const Text('Selamat Datang',
+                            style: TextStyle(
+                                fontSize: 22, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 10),
+                        const Text('dibuat oleh Heru Wingchun.Hapki!!!',
+                            style: TextStyle(
+                                fontSize: 14, fontStyle: FontStyle.italic)),
+                      ]),
+                    ),
+                  ),
           ),
         ),
       ),
