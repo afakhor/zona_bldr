@@ -2,7 +2,8 @@
    <application
         android:label="Zona Beladiri"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:forceDarkAllowed="false">
         
         <!-- Pastikan nama MainActivity ditulis lengkap dengan jalurnya -->
         <activity
@@ -27,6 +28,9 @@
        <receiver android:name=".WidgetProvider" android:exported="true">
     <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        <action android:name="com.heruwngchn.addhmescrn.WIDGET_PREV" />
+        <action android:name="com.heruwngchn.addhmescrn.WIDGET_NEXT" />
+        <action android:name="com.heruwngchn.addhmescrn.WIDGET_TOGGLE" />
     </intent-filter>
     <meta-data
         android:name="android.appwidget.provider"

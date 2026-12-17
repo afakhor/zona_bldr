@@ -16,12 +16,6 @@ if (localPropertiesFile.exists()) {
 val flutterVersionCode = localProperties.getProperty("flutter.versionCode")?.toInt() ?: 1
 val flutterVersionName = localProperties.getProperty("flutter.versionName") ?: "1.0"
 
-// Tambahan buat baca key.properties
-val keystoreProperties = Properties()
-val keystorePropertiesFile = rootProject.file("key.properties")
-if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
-}
 
 android {
     namespace = "com.heruwngchn.addhmescrn"
@@ -45,22 +39,29 @@ android {
         versionName = flutterVersionName
     }
 
-    // Tambahan signingConfigs
+    // KUNCI PERMANEN: APK release ditandatangani kunci milik Wingchun yang
+    // disimpan di GitHub Secrets (sama dengan kalkulator & Putra Surabaya),
+    // supaya APK baru selalu bisa menimpa aplikasi lama dan data atlet aman.
+    // Kunci & password tidak pernah ditulis di repo; workflow mengisinya
+    // lewat variabel WCUN_*. Kalau kosong (build lokal), pakai kunci debug.
+    val kunciPermanen = System.getenv("WCUN_KEYSTORE_PATH")
     signingConfigs {
-        create("release") {
-            if (keystorePropertiesFile.exists()) {
-                keyAlias = keystoreProperties["keyAlias"] as String
-                keyPassword = keystoreProperties["keyPassword"] as String
-                storeFile = keystoreProperties["storeFile"]?.let { file(it) }
-                storePassword = keystoreProperties["storePassword"] as String
+        create("permanen") {
+            if (!kunciPermanen.isNullOrEmpty()) {
+                storeFile = file(kunciPermanen)
+                storePassword = System.getenv("WCUN_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("WCUN_KEY_ALIAS")
+                keyPassword = System.getenv("WCUN_KEY_PASSWORD")
             }
         }
     }
 
     buildTypes {
         release {
-            // GANTI INI: tadinya signingConfig = signingConfigs.getByName("debug")
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (!kunciPermanen.isNullOrEmpty())
+                signingConfigs.getByName("permanen")
+            else
+                signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

@@ -2,76 +2,143 @@ package com.heruwngchn.addhmescrn
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import android.graphics.Bitmap        // Wajib ini
-import android.graphics.BitmapFactory // Wajib ini
+import android.graphics.BitmapFactory
 import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetProvider
+import org.json.JSONObject
 import java.io.File
 
+/**
+ * Widget homescreen dinamis: baca snapshot JSON dari Flutter (daftar atlet +
+ * gambar boxplot/radar per atlet yang digambar ulang tiap data berubah).
+ * Tombol prev/next atlet dan tukar Boxplot/Radar bekerja tanpa membuka app.
+ */
 class WidgetProvider : HomeWidgetProvider() {
-    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray, widgetData: SharedPreferences) {
-        appWidgetIds.forEach { widgetId ->
-            val views = RemoteViews(context.packageName, R.layout.widget_layout).apply {
-                
-                val imagePath = widgetData.getString("img_path", null)
-                val namaAtlet = widgetData.getString("nama_atlet", "Zona Beladiri")
-                
-                if (imagePath != null && File(imagePath).exists()) {
-                    val options = appWidgetManager.getAppWidgetOptions(widgetId)
-                    val maxWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
-                    val maxHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
-                    
-                    val bitmap = decodeSampledBitmapFromFile(imagePath, maxWidth, maxHeight)
-                    setImageViewBitmap(R.id.widget_image, bitmap)
-                    setViewVisibility(R.id.widget_image, View.VISIBLE)
-                    setViewVisibility(R.id.widget_placeholder, View.GONE)
-                } else {
-                    setViewVisibility(R.id.widget_image, View.GONE)
-                    setViewVisibility(R.id.widget_placeholder, View.VISIBLE)
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        val prefs = context.getSharedPreferences("zona_widget_state", Context.MODE_PRIVATE)
+        when (intent.action) {
+            ACTION_PREV -> prefs.edit().putInt("geser", prefs.getInt("geser", 0) - 1).apply()
+            ACTION_NEXT -> prefs.edit().putInt("geser", prefs.getInt("geser", 0) + 1).apply()
+            ACTION_TOGGLE -> prefs.edit()
+                .putString("mode", if (prefs.getString("mode", "box") == "box") "radar" else "box")
+                .apply()
+            else -> return
+        }
+        val manager = AppWidgetManager.getInstance(context)
+        val ids = manager.getAppWidgetIds(ComponentName(context, WidgetProvider::class.java))
+        // home_widget menyimpan data di SharedPreferences "HomeWidgetPreferences".
+        val data = context.getSharedPreferences("HomeWidgetPreferences", Context.MODE_PRIVATE)
+        onUpdate(context, manager, ids, data)
+    }
+
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray,
+        widgetData: SharedPreferences
+    ) {
+        val state = context.getSharedPreferences("zona_widget_state", Context.MODE_PRIVATE)
+        val mode = state.getString("mode", "box") ?: "box"
+        val geser = state.getInt("geser", 0)
+        val snapshotText = widgetData.getString("snapshot", null)
+
+        var atlet: JSONObject? = null
+        var update = ""
+        if (snapshotText != null) {
+            try {
+                val snap = JSONObject(snapshotText)
+                update = snap.optString("update", "")
+                val daftar = snap.optJSONArray("atlet")
+                if (daftar != null && daftar.length() > 0) {
+                    var idx = 0
+                    val terpilih = snap.optString("terpilihId", "")
+                    for (i in 0 until daftar.length()) {
+                        if (daftar.getJSONObject(i).optString("id") == terpilih) idx = i
+                    }
+                    idx = ((idx + geser) % daftar.length() + daftar.length()) % daftar.length()
+                    atlet = daftar.getJSONObject(idx)
                 }
-
-                setTextViewText(R.id.widget_nama, namaAtlet)
-
-                val intent = Intent(context, MainActivity::class.java)
-                val pendingIntent = PendingIntent.getActivity(
-                    context, 
-                    0, 
-                    intent, 
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                setOnClickPendingIntent(R.id.widget_container, pendingIntent)
+            } catch (_: Exception) {
             }
+        }
+
+        appWidgetIds.forEach { widgetId ->
+            val views = RemoteViews(context.packageName, R.layout.widget_layout)
+            if (atlet != null) {
+                views.setTextViewText(
+                    R.id.widget_nama,
+                    "${atlet.optString("nama")} · ${atlet.optString("level")}"
+                )
+                views.setTextViewText(R.id.widget_detail, atlet.optString("detail"))
+                views.setTextViewText(R.id.widget_info, atlet.optString("info"))
+                val imgPath = atlet.optString(if (mode == "box") "boxImg" else "radarImg")
+                val file = File(imgPath)
+                if (imgPath.isNotEmpty() && file.exists()) {
+                    val bmp = BitmapFactory.decodeFile(imgPath)
+                    if (bmp != null) {
+                        views.setImageViewBitmap(R.id.widget_image, bmp)
+                        views.setViewVisibility(R.id.widget_image, View.VISIBLE)
+                        views.setViewVisibility(R.id.widget_placeholder, View.GONE)
+                    }
+                } else {
+                    views.setViewVisibility(R.id.widget_image, View.GONE)
+                    views.setViewVisibility(R.id.widget_placeholder, View.VISIBLE)
+                }
+            } else {
+                views.setTextViewText(R.id.widget_nama, "Zona Beladiri")
+                views.setTextViewText(R.id.widget_detail, "Buka aplikasi untuk mulai")
+                views.setTextViewText(R.id.widget_info, "")
+                views.setViewVisibility(R.id.widget_image, View.GONE)
+                views.setViewVisibility(R.id.widget_placeholder, View.VISIBLE)
+            }
+            views.setTextViewText(R.id.widget_toggle, if (mode == "box") "Radar" else "Boxplot")
+            views.setTextViewText(R.id.widget_update, if (update.isEmpty()) "" else "update $update")
+
+            views.setOnClickPendingIntent(R.id.widget_prev, broadcast(context, ACTION_PREV, 1))
+            views.setOnClickPendingIntent(R.id.widget_next, broadcast(context, ACTION_NEXT, 2))
+            views.setOnClickPendingIntent(R.id.widget_toggle, broadcast(context, ACTION_TOGGLE, 3))
+            views.setOnClickPendingIntent(
+                R.id.widget_chart_area,
+                bukaApp(context, "dashboard", atlet?.optString("id"), 4)
+            )
+            views.setOnClickPendingIntent(
+                R.id.widget_add,
+                bukaApp(context, "input", atlet?.optString("id"), 5)
+            )
             appWidgetManager.updateAppWidget(widgetId, views)
         }
     }
 
-    private fun decodeSampledBitmapFromFile(path: String, reqWidth: Int, reqHeight: Int): Bitmap {
-        val options = BitmapFactory.Options().apply {
-            inJustDecodeBounds = true
-        }
-        BitmapFactory.decodeFile(path, options)
-        
-        options.inSampleSize = calculateInSampleSize(options, reqWidth, reqHeight)
-        options.inJustDecodeBounds = false
-        return BitmapFactory.decodeFile(path, options)!!
+    private fun broadcast(context: Context, action: String, code: Int): PendingIntent {
+        val intent = Intent(context, WidgetProvider::class.java).apply { this.action = action }
+        return PendingIntent.getBroadcast(
+            context, code, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
     }
 
-    private fun calculateInSampleSize(options: BitmapFactory.Options, reqWidth: Int, reqHeight: Int): Int {
-        val height = options.outHeight
-        val width = options.outWidth
-        var inSampleSize = 1
-        
-        if (height > reqHeight || width > reqWidth) {
-            val halfHeight = height / 2
-            val halfWidth = width / 2
-            while (halfHeight / inSampleSize >= reqHeight && halfWidth / inSampleSize >= reqWidth) {
-                inSampleSize *= 2
-            }
+    private fun bukaApp(context: Context, rute: String, atletId: String?, code: Int): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            putExtra("rute", rute)
+            if (!atletId.isNullOrEmpty()) putExtra("atletId", atletId)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
-        return inSampleSize
+        return PendingIntent.getActivity(
+            context, code, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    companion object {
+        const val ACTION_PREV = "com.heruwngchn.addhmescrn.WIDGET_PREV"
+        const val ACTION_NEXT = "com.heruwngchn.addhmescrn.WIDGET_NEXT"
+        const val ACTION_TOGGLE = "com.heruwngchn.addhmescrn.WIDGET_TOGGLE"
     }
 }
