@@ -1,16 +1,28 @@
 // Halaman Input Sesi, Riwayat, Laporan Orang Tua, Pengaturan.
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:screenshot/screenshot.dart';
 import 'package:share_plus/share_plus.dart';
 import 'charts.dart';
 import 'engine.dart';
+import 'laporan_pdf.dart';
 import 'models.dart';
 import 'pages.dart';
 import 'store.dart';
 import 'theme.dart';
+
+/// Klasifikasi tampil rapi: "MUSCULAR ENDURANCE" -> "Muscular Endurance".
+String labelKlasifikasi(String k) => k
+    .split(' ')
+    .map((w) => w.isEmpty
+        ? w
+        : '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+    .join(' ');
+
+/// Urutan opsi latihan: klasifikasi A-Z, di dalamnya nama latihan A-Z.
+int bandingLatihan(Latihan a, Latihan b) {
+  final k = a.klasifikasi.toLowerCase().compareTo(b.klasifikasi.toLowerCase());
+  return k != 0 ? k : a.nama.toLowerCase().compareTo(b.nama.toLowerCase());
+}
 
 class InputPage extends StatefulWidget {
   final AppStore store;
@@ -42,6 +54,142 @@ class InputPageState extends State<InputPage> {
     super.dispose();
   }
 
+  /// Pemilih latihan: daftar besar berkelompok klasifikasi A-Z, nama A-Z,
+  /// garis tipis pembatas, item terpilih menonjol + centang, animasi
+  /// muncul bertahap dan animasi tap sebelum sheet tertutup.
+  Future<void> _bukaPilihLatihan(List<Latihan> urut, Level level) async {
+    final aksen = Theme.of(context).colorScheme.primary;
+    final dipilih = await showModalBottomSheet<Latihan>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        var terpilihId = _latihanId;
+        return StatefulBuilder(
+          builder: (context, setLocal) {
+            final baris = <Widget>[];
+            String? klasifikasiTerakhir;
+            var indeks = 0;
+            Widget animasiMasuk(Widget child) {
+              final i = indeks++;
+              return TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration: Duration(milliseconds: 240 + (i > 12 ? 12 : i) * 25),
+                curve: Curves.easeOut,
+                builder: (_, v, c) => Opacity(
+                  opacity: v,
+                  child: Transform.translate(
+                      offset: Offset(0, 14 * (1 - v)), child: c),
+                ),
+                child: child,
+              );
+            }
+
+            for (final l in urut) {
+              if (l.klasifikasi != klasifikasiTerakhir) {
+                klasifikasiTerakhir = l.klasifikasi;
+                if (baris.isNotEmpty) {
+                  baris.add(const Divider(height: 1, thickness: 1));
+                }
+                baris.add(animasiMasuk(Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 6),
+                  child: Text(
+                    labelKlasifikasi(l.klasifikasi).toUpperCase(),
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.1,
+                        color: aksen),
+                  ),
+                )));
+              }
+              final terpilih = l.id == terpilihId;
+              baris.add(animasiMasuk(Material(
+                color: terpilih
+                    ? aksen.withOpacity(0.13)
+                    : Colors.transparent,
+                child: InkWell(
+                  onTap: () async {
+                    setLocal(() => terpilihId = l.id);
+                    await Future<void>.delayed(
+                        const Duration(milliseconds: 190));
+                    if (sheetContext.mounted) {
+                      Navigator.pop(sheetContext, l);
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 18, vertical: 12),
+                    child: Row(children: [
+                      Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(l.nama,
+                                  style: TextStyle(
+                                      fontSize: 16.5,
+                                      fontWeight: terpilih
+                                          ? FontWeight.w900
+                                          : FontWeight.w700)),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${labelKlasifikasi(l.klasifikasi)} · target '
+                                '${level.label} ${fmtAngka(l.target(level))} '
+                                '${l.satuan} · '
+                                '${l.arah == Arah.makinBesarBagus ? 'makin besar makin bagus' : 'makin kecil makin bagus'}',
+                                style: TextStyle(
+                                    fontSize: 13,
+                                    color: Colors.grey.shade700),
+                              ),
+                            ]),
+                      ),
+                      AnimatedScale(
+                        scale: terpilih ? 1 : 0,
+                        duration: const Duration(milliseconds: 200),
+                        curve: Curves.easeOutBack,
+                        child: Icon(Icons.check_circle,
+                            color: aksen, size: 26),
+                      ),
+                    ]),
+                  ),
+                ),
+              )));
+              baris.add(const Divider(height: 1, indent: 18, endIndent: 18));
+            }
+            return SafeArea(
+              child: SizedBox(
+                height: MediaQuery.of(context).size.height * 0.85,
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(18, 2, 18, 0),
+                        child: Text('Pilih Latihan',
+                            style: TextStyle(
+                                fontSize: 20, fontWeight: FontWeight.w900)),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 2, 18, 8),
+                        child: Text(
+                            'Urut klasifikasi A-Z, nama A-Z · target '
+                            'mengikuti level ${level.label}',
+                            style: TextStyle(
+                                fontSize: 13, color: Colors.grey.shade700)),
+                      ),
+                      const Divider(height: 1, thickness: 1),
+                      Expanded(child: ListView(children: baris)),
+                    ]),
+              ),
+            );
+          },
+        );
+      },
+    );
+    if (dipilih != null && mounted) {
+      setState(() => _latihanId = dipilih.id);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = widget.store;
@@ -57,12 +205,10 @@ class InputPageState extends State<InputPage> {
     if (!store.atlet.any((a) => a.id == _atletId)) _atletId = store.atlet.first.id;
     final atlet = store.atlet.firstWhere((a) => a.id == _atletId);
     _level ??= atlet.level;
-    final latihanUrut = [...store.latihan]..sort((a, b) {
-        if (a.id == store.latihanTerakhirId) return -1;
-        if (b.id == store.latihanTerakhirId) return 1;
-        return a.nama.compareTo(b.nama);
-      });
-    _latihanId ??= latihanUrut.first.id;
+    final latihanUrut = [...store.latihan]..sort(bandingLatihan);
+    _latihanId ??= latihanUrut.any((l) => l.id == store.latihanTerakhirId)
+        ? store.latihanTerakhirId
+        : latihanUrut.first.id;
     if (!latihanUrut.any((l) => l.id == _latihanId)) _latihanId = latihanUrut.first.id;
     final latihan = latihanUrut.firstWhere((l) => l.id == _latihanId);
     final sets = parseSets(_setsCtrl.text);
@@ -101,21 +247,61 @@ class InputPageState extends State<InputPage> {
       Text('Mengikuti profil ${atlet.nama} (${atlet.level.label}); bisa diganti untuk sesi ini saja.',
           style: TextStyle(fontSize: 13, color: Colors.grey.shade700)),
       const SizedBox(height: 12),
-      DropdownButtonFormField<String>(
-        value: _latihanId,
-        decoration: const InputDecoration(labelText: 'Latihan (master)'),
-        items: latihanUrut
-            .map((l) => DropdownMenuItem(
-                value: l.id,
-                child: Text('${l.nama} · target ${_level!.label} ${fmtAngka(l.target(_level!))} ${l.satuan}',
-                    style: const TextStyle(fontSize: 15))))
-            .toList(),
-        onChanged: (v) => setState(() => _latihanId = v),
-      ),
+      const Text('Latihan (master)',
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
       const SizedBox(height: 6),
-      Text(
-          '${latihan.klasifikasi} · ${latihan.arah == Arah.makinBesarBagus ? 'makin besar makin bagus' : 'makin kecil makin bagus'}',
-          style: TextStyle(fontSize: 13, color: Colors.grey.shade700)),
+      Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _bukaPilihLatihan(latihanUrut, _level!),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOut,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              border: Border.all(color: Colors.grey.shade500),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(children: [
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 280),
+                  transitionBuilder: (child, anim) => FadeTransition(
+                    opacity: anim,
+                    child: SlideTransition(
+                      position: Tween(
+                              begin: const Offset(0, 0.18),
+                              end: Offset.zero)
+                          .animate(anim),
+                      child: child,
+                    ),
+                  ),
+                  child: Column(
+                    key: ValueKey('${latihan.id}-${_level!.label}'),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(latihan.nama,
+                          style: const TextStyle(
+                              fontSize: 17, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${labelKlasifikasi(latihan.klasifikasi)} · target '
+                        '${_level!.label} ${fmtAngka(latihan.target(_level!))} '
+                        '${latihan.satuan} · '
+                        '${latihan.arah == Arah.makinBesarBagus ? 'makin besar makin bagus' : 'makin kecil makin bagus'}',
+                        style: TextStyle(
+                            fontSize: 13.5, color: Colors.grey.shade700),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const Icon(Icons.arrow_drop_down_circle_outlined, size: 26),
+            ]),
+          ),
+        ),
+      ),
       const SizedBox(height: 12),
       Row(children: [
         Expanded(
@@ -154,8 +340,21 @@ class InputPageState extends State<InputPage> {
           padding: const EdgeInsets.all(16),
           child: Column(children: [
             const Text('Pratinjau skor sesi ini', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-            Text(skor == null ? '—' : '${skor.round()}%',
-                style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w900, color: WarnaGrafik.atlet)),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 280),
+              transitionBuilder: (child, anim) => FadeTransition(
+                opacity: anim,
+                child: ScaleTransition(
+                  scale: Tween(begin: 0.82, end: 1.0).animate(anim),
+                  child: child,
+                ),
+              ),
+              child: Text(
+                  skor == null ? '—' : '${skor.round()}%',
+                  key: ValueKey(
+                      '${latihan.id}-${_level!.label}-${skor?.round()}'),
+                  style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w900, color: WarnaGrafik.atlet)),
+            ),
             if (sets != null)
               Text(
                 latihan.agregasi == Agregasi.total
@@ -320,7 +519,6 @@ class LaporanPage extends StatefulWidget {
 }
 
 class _LaporanPageState extends State<LaporanPage> {
-  final _shot = ScreenshotController();
   bool _mengirim = false;
 
   @override
@@ -337,9 +535,7 @@ class _LaporanPageState extends State<LaporanPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Laporan Orang Tua')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        Screenshot(
-          controller: _shot,
-          child: Container(
+        Container(
             color: tema.latar,
             padding: const EdgeInsets.all(18),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -402,35 +598,32 @@ class _LaporanPageState extends State<LaporanPage> {
               const Text('dibuat oleh Heru Wingchun.Hapki!!!',
                   style: TextStyle(fontSize: 13, fontStyle: FontStyle.italic, fontWeight: FontWeight.w700)),
             ]),
-          ),
         ),
         const SizedBox(height: 16),
         FilledButton.icon(
-          icon: const Icon(Icons.share),
-          label: Text(_mengirim ? 'Menyiapkan gambar…' : 'Kirim Laporan (Gambar)'),
-          onPressed: _mengirim ? null : () => _kirim(atlet.nama),
+          icon: const Icon(Icons.picture_as_pdf),
+          label: Text(_mengirim ? 'Menyiapkan PDF…' : 'Kirim Laporan (PDF)'),
+          onPressed: _mengirim ? null : () => _kirim(atlet),
         ),
         const SizedBox(height: 8),
-        const Text('Laporan berisi grafik, tabel sesi mentah, target, dan rumus — orang tua bisa memeriksa asal setiap angka.',
+        const Text('Laporan dikirim sebagai file PDF A4 (tidak pecah seperti gambar): grafik, review, tabel sesi mentah, target, dan rumus — orang tua bisa memeriksa asal setiap angka. Halaman terakhir PDF berisi lambang BABE CLUB dan gambar Heru Wingchun berdampingan.',
             style: TextStyle(fontSize: 13.5)),
       ]),
     );
   }
 
-  Future<void> _kirim(String nama) async {
+  Future<void> _kirim(Atlet atlet) async {
     setState(() => _mengirim = true);
     try {
-      final bytes = await _shot.capture(pixelRatio: 2.5);
-      if (bytes == null) throw Exception('capture kosong');
-      final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/laporan-${nama.replaceAll(' ', '-').toLowerCase()}.png');
-      await file.writeAsBytes(bytes, flush: true);
-      await Share.shareXFiles([XFile(file.path)],
-          text: 'Laporan performa $nama — Zona Beladiri');
+      final file = await buatPdfLaporan(
+          context: context, store: widget.store, atlet: atlet);
+      await Share.shareXFiles(
+          [XFile(file.path, mimeType: 'application/pdf')],
+          text: 'Laporan performa ${atlet.nama} — Zona Beladiri (PDF)');
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Gagal menyiapkan gambar laporan. Coba lagi.')));
+            const SnackBar(content: Text('Gagal menyiapkan PDF laporan. Coba lagi.')));
       }
     } finally {
       if (mounted) setState(() => _mengirim = false);
@@ -463,7 +656,7 @@ class PengaturanPage extends StatelessWidget {
           FilledButton.icon(onPressed: () => _formLatihan(context), icon: const Icon(Icons.add), label: const Text('Tambah')),
         ]),
         const SizedBox(height: 8),
-        for (final l in store.latihan)
+        for (final l in ([...store.latihan]..sort(bandingLatihan)))
           Card(
             child: ListTile(
               title: Text(l.nama, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
@@ -548,7 +741,9 @@ class PengaturanPage extends StatelessWidget {
               DropdownButtonFormField<String>(
                 value: klasifikasi,
                 decoration: const InputDecoration(labelText: 'Klasifikasi biomotorik'),
-                items: kDaftarKlasifikasi.map((k) => DropdownMenuItem(value: k, child: Text(k, style: const TextStyle(fontSize: 13)))).toList(),
+                items: ([...kDaftarKlasifikasi]..sort())
+                    .map((k) => DropdownMenuItem(value: k, child: Text(labelKlasifikasi(k), style: const TextStyle(fontSize: 13))))
+                    .toList(),
                 onChanged: (v) => setLocal(() => klasifikasi = v!),
               ),
               const SizedBox(height: 10),
