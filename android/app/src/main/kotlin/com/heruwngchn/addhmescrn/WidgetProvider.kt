@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.view.View
 import android.widget.RemoteViews
@@ -79,14 +80,11 @@ class WidgetProvider : HomeWidgetProvider() {
                 views.setTextViewText(R.id.widget_detail, atlet.optString("detail"))
                 views.setTextViewText(R.id.widget_info, atlet.optString("info"))
                 val imgPath = atlet.optString(if (mode == "box") "boxImg" else "radarImg")
-                val file = File(imgPath)
-                if (imgPath.isNotEmpty() && file.exists()) {
-                    val bmp = BitmapFactory.decodeFile(imgPath)
-                    if (bmp != null) {
-                        views.setImageViewBitmap(R.id.widget_image, bmp)
-                        views.setViewVisibility(R.id.widget_image, View.VISIBLE)
-                        views.setViewVisibility(R.id.widget_placeholder, View.GONE)
-                    }
+                val bmp = if (imgPath.isNotEmpty()) muatBitmapKecil(imgPath) else null
+                if (bmp != null) {
+                    views.setImageViewBitmap(R.id.widget_image, bmp)
+                    views.setViewVisibility(R.id.widget_image, View.VISIBLE)
+                    views.setViewVisibility(R.id.widget_placeholder, View.GONE)
                 } else {
                     views.setViewVisibility(R.id.widget_image, View.GONE)
                     views.setViewVisibility(R.id.widget_placeholder, View.VISIBLE)
@@ -118,6 +116,35 @@ class WidgetProvider : HomeWidgetProvider() {
             )
             appWidgetManager.updateAppWidget(widgetId, views)
         }
+    }
+
+    /**
+     * Muat gambar grafik dengan batas ukuran aman RemoteViews.
+     * Bitmap terlalu besar dibuang sistem launcher (kotak abu kosong),
+     * jadi kecilkan dulu: lebar maks 720px dan total maks ~260 ribu piksel.
+     */
+    private fun muatBitmapKecil(path: String): Bitmap? {
+        val file = File(path)
+        if (!file.exists() || file.length() == 0L) return null
+        val batas = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, batas)
+        if (batas.outWidth <= 0 || batas.outHeight <= 0) return null
+        var sampel = 1
+        while (batas.outWidth / (sampel * 2) >= 360 &&
+            (batas.outWidth / (sampel * 2)).toLong() *
+            (batas.outHeight / (sampel * 2)) > 260_000L
+        ) {
+            sampel *= 2
+        }
+        val opsi = BitmapFactory.Options().apply { inSampleSize = sampel }
+        val bmp = BitmapFactory.decodeFile(path, opsi) ?: return null
+        if (bmp.width <= 720 && bmp.width.toLong() * bmp.height <= 280_000L) return bmp
+        val skala = minOf(720f / bmp.width, kotlin.math.sqrt(280_000f / (bmp.width * bmp.height)))
+        val lebarBaru = maxOf(1, (bmp.width * skala).toInt())
+        val tinggiBaru = maxOf(1, (bmp.height * skala).toInt())
+        val kecil = Bitmap.createScaledBitmap(bmp, lebarBaru, tinggiBaru, true)
+        if (kecil !== bmp) bmp.recycle()
+        return kecil
     }
 
     private fun broadcast(context: Context, action: String, code: Int): PendingIntent {

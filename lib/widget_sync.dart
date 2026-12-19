@@ -26,13 +26,15 @@ Future<void> sinkronWidget(AppStore store) async {
     final daftar = <Map<String, dynamic>>[];
     for (final a in store.atlet) {
       final profil = hitungProfil(a.id, store.sesi);
+      // Ukuran bitmap widget harus kecil: RemoteViews membuang bitmap
+      // yang terlalu besar (kotak abu-abu kosong di homescreen).
       final boxImg = await _gambar(
           dir, 'widget_${a.id}_box.png', tema,
-          BoxplotChart(box: profil.box), 860, 300);
+          BoxplotChart(box: profil.box), 700, 300);
       final radarImg = await _gambar(
           dir, 'widget_${a.id}_radar.png', tema,
           RadarChart(atlet: profil.radar, timLain: profil.radarTimLain),
-          700, 380);
+          600, 360);
       final terakhir = profil.sesiTerakhir;
       daftar.add({
         'id': a.id,
@@ -83,7 +85,9 @@ Future<String> _gambar(Directory dir, String nama, TemaTerang tema,
       ),
     ),
     targetSize: Size(lebar, tinggi),
-    pixelRatio: 2,
+    // pixelRatio 1: bitmap akhir 700x300 / 600x360 (<1MB) aman untuk
+    // batas RemoteViews; pixelRatio 2 membuat sistem membuang gambar.
+    pixelRatio: 1,
     delay: const Duration(milliseconds: 60),
   );
   final file = File('${dir.path}/$nama');
