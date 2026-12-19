@@ -35,7 +35,7 @@ Future<void> sinkronWidget(AppStore store) async {
       final boxImg = await _gambarLangsung(
           dir,
           'widget_${a.id}_box.png',
-          BoxPainter(profil.box),
+          BoxplotPainter(profil.box),
           const Size(700, 300),
           tema.latar);
       final radarImg = await _gambarLangsung(

@@ -57,7 +57,7 @@ Future<File> buatPdfLaporan({
   if (!context.mounted) throw Exception('halaman sudah ditutup');
   // Grafik digambar LANGSUNG memakai painter dashboard, skala 3 tajam.
   final boxBytes = await gambarGrafikPng(
-      painter: BoxPainter(profil.box),
+      painter: BoxplotPainter(profil.box),
       ukuran: const Size(720, 300),
       latar: Colors.white,
       skala: 3);

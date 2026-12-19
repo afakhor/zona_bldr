@@ -23,15 +23,15 @@ class BoxplotChart extends StatelessWidget {
                 if (i >= 0 && i < 7) onTapKomponen!(i);
               },
         child: CustomPaint(
-            size: Size(c.maxWidth, 230), painter: BoxPainter(box)),
+            size: Size(c.maxWidth, 230), painter: BoxplotPainter(box)),
       );
     });
   }
 }
 
-class BoxPainter extends CustomPainter {
+class BoxplotPainter extends CustomPainter {
   final List<BoxStat> box;
-  BoxPainter(this.box);
+  BoxplotPainter(this.box);
   @override
   void paint(Canvas canvas, Size size) {
     const kiri = 40.0, atas = 12.0, bawah = 34.0;
@@ -119,7 +119,7 @@ class BoxPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant BoxPainter old) => old.box != box;
+  bool shouldRepaint(covariant BoxplotPainter old) => old.box != box;
 }
 
 class RadarChart extends StatelessWidget {
