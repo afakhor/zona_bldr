@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'charts.dart';
 import 'engine.dart';
 import 'models.dart';
+import 'pola.dart';
 import 'store.dart';
 import 'theme.dart';
 
@@ -170,7 +171,108 @@ class DashboardPage extends StatelessWidget {
           ]),
         ),
       ),
+      const SizedBox(height: 12),
+      _kartuPola(context, profil),
     ]);
+  }
+
+  // Kartu Pola Grafik: nama pola hasil deteksi dinamis + cerita latihan
+  // atletnya. Tap satu pola untuk rincian angka asal polanya.
+  Widget _kartuPola(BuildContext context, ProfilAtlet profil) {
+    final pola = deteksiPolaAtlet(profil);
+    final semua = [...pola.box, pola.radar];
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Pola Grafik',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          for (final p in semua) ...[
+            InkWell(
+              onTap: () => _detailPola(context, p),
+              borderRadius: BorderRadius.circular(10),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        Expanded(
+                          child: Text(p.judul,
+                              style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w900,
+                                  color: WarnaGrafik.atlet)),
+                        ),
+                        const Icon(Icons.chevron_right, size: 20),
+                      ]),
+                      Text(p.nama,
+                          style: const TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 3),
+                      Text(p.penjelasan,
+                          style: const TextStyle(fontSize: 14.5)),
+                      const SizedBox(height: 3),
+                      Text(p.langkah,
+                          style: TextStyle(
+                              fontSize: 14, color: Colors.grey.shade800)),
+                      if (p.labelPendamping.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Wrap(spacing: 6, runSpacing: 6, children: [
+                          for (final l in p.labelPendamping)
+                            Chip(
+                              label: Text(l,
+                                  style: const TextStyle(fontSize: 12)),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                        ]),
+                      ],
+                    ]),
+              ),
+            ),
+            if (p != semua.last) const Divider(height: 1),
+          ],
+        ]),
+      ),
+    );
+  }
+
+  void _detailPola(BuildContext context, PolaHasil p) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => Padding(
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(p.judul,
+                  style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      color: WarnaGrafik.atlet)),
+              Text(p.nama,
+                  style: const TextStyle(
+                      fontSize: 19, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              Text(p.penjelasan, style: const TextStyle(fontSize: 15)),
+              const SizedBox(height: 6),
+              Text(p.langkah, style: const TextStyle(fontSize: 15)),
+              const SizedBox(height: 12),
+              const Text('Angka asal pola:',
+                  style:
+                      TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              for (final r in p.rincian)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Text('• $r', style: const TextStyle(fontSize: 14.5)),
+                ),
+            ]),
+      ),
+    );
   }
 
   Widget _ringkas(String label, String nilai) => Column(

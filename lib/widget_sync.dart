@@ -10,6 +10,7 @@ import 'package:screenshot/screenshot.dart';
 import 'charts.dart';
 import 'engine.dart';
 import 'models.dart';
+import 'pola.dart';
 import 'store.dart';
 import 'theme.dart';
 
@@ -46,11 +47,8 @@ Future<void> sinkronWidget(AppStore store) async {
             ? 'Belum ada sesi · tap + untuk input'
             : '${terakhir.namaLatihan} ${skorSesi(terakhir).round()}% · '
                 '${_tgl(terakhir.tanggal)}',
-        'info': buatReview(
-                profil: profil,
-                sesiAtlet: store.sesiAtlet(a.id),
-                master: store.latihan)
-            .ringkasWidget,
+        // Satu baris nama pola terpenting hasil deteksi dinamis.
+        'info': deteksiPolaAtlet(profil).ringkasWidget,
       });
     }
     final snapshot = {

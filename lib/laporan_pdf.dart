@@ -14,6 +14,7 @@ import 'charts.dart';
 import 'engine.dart';
 import 'models.dart';
 import 'pages.dart' show fmtTanggal;
+import 'pola.dart';
 import 'store.dart';
 
 Future<Uint8List> _tangkapGrafik(Widget grafik, double tinggi) async {
@@ -73,6 +74,7 @@ Future<File> buatPdfLaporan({
   final daftar = store.sesiAtlet(atlet.id); // terbaru dulu
   final review = buatReview(
       profil: profil, sesiAtlet: daftar, master: store.latihan);
+  final pola = deteksiPolaAtlet(profil);
 
   final logoBytes =
       (await rootBundle.load('assets/images/logo.png')).buffer.asUint8List();
@@ -166,6 +168,35 @@ Future<File> buatPdfLaporan({
         _bagianReview('Proses', review.proses),
         _bagianReview('Progres (Output)', review.progres),
         _bagianReview('Cara Capai Target', review.capaiTarget),
+
+        _judulBagian('Pola Grafik (Deteksi Dinamis)'),
+        pw.Text(
+          'Nama pola dirakit dari angka sesi atlet ini sendiri: pola '
+          'dasar bentuk grafiknya, posisinya terhadap target, '
+          'konsistensinya, trennya, dan kejadian khususnya.',
+          style: const pw.TextStyle(fontSize: 10.5, color: PdfColors.grey700),
+        ),
+        pw.SizedBox(height: 6),
+        for (final p in [...pola.box, pola.radar]) ...[
+          pw.RichText(
+            text: pw.TextSpan(children: [
+              pw.TextSpan(
+                  text: '${p.judul}: ${p.nama}\n',
+                  style: pw.TextStyle(
+                      fontSize: 11.5, fontWeight: pw.FontWeight.bold)),
+              pw.TextSpan(
+                  text: '${p.penjelasan} ${p.langkah}',
+                  style: const pw.TextStyle(fontSize: 11.5)),
+              if (p.labelPendamping.isNotEmpty)
+                pw.TextSpan(
+                    text: '\nPola pendamping: '
+                        '${p.labelPendamping.join(', ')}.',
+                    style: const pw.TextStyle(
+                        fontSize: 10.5, color: PdfColors.grey700)),
+            ]),
+          ),
+          pw.SizedBox(height: 8),
+        ],
 
         _judulBagian('Tabel Sesi Mentah, Target & Rumus Skor'),
         pw.Text(
