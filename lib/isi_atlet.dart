@@ -1,4 +1,4 @@
-// SATU ISI, TIGA TEMPAT: dashboard = PDF orang tua = widget homescreen.
+// salinWidget — SATU ISI, TIGA TEMPAT: dashboard = PDF orang tua = widget homescreen.
 //
 // Semua judul, subjudul, catatan, review, dan pola dihitung SEKALI di
 // sini dari sesi mentah yang sama, lalu dipakai apa adanya oleh ketiga
