@@ -15,9 +15,9 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Widget homescreen dinamis: baca snapshot JSON dari Flutter (daftar atlet +
- * gambar boxplot/radar per atlet yang digambar ulang tiap data berubah).
- * Tombol prev/next atlet dan tukar Boxplot/Radar bekerja tanpa membuka app.
+ * Widget homescreen dinamis: isi sama persis dashboard/PDF. Empat mode
+ * Boxplot|Radar|Review|Pola bergantian menampilkan isi yang sama;
+ * grafik digambar langsung di Flutter, teks dari sumber yang sama.
  */
 class WidgetProvider : HomeWidgetProvider() {
 
@@ -27,9 +27,10 @@ class WidgetProvider : HomeWidgetProvider() {
         when (intent.action) {
             ACTION_PREV -> prefs.edit().putInt("geser", prefs.getInt("geser", 0) - 1).apply()
             ACTION_NEXT -> prefs.edit().putInt("geser", prefs.getInt("geser", 0) + 1).apply()
-            ACTION_TOGGLE -> prefs.edit()
-                .putString("mode", if (prefs.getString("mode", "box") == "box") "radar" else "box")
-                .apply()
+            ACTION_MODE_BOX -> prefs.edit().putString("mode", "box").apply()
+            ACTION_MODE_RADAR -> prefs.edit().putString("mode", "radar").apply()
+            ACTION_MODE_REVIEW -> prefs.edit().putString("mode", "review").apply()
+            ACTION_MODE_POLA -> prefs.edit().putString("mode", "pola").apply()
             else -> return
         }
         val manager = AppWidgetManager.getInstance(context)
@@ -52,10 +53,12 @@ class WidgetProvider : HomeWidgetProvider() {
 
         var atlet: JSONObject? = null
         var update = ""
+        var galat = ""
         if (snapshotText != null) {
             try {
                 val snap = JSONObject(snapshotText)
                 update = snap.optString("update", "")
+                galat = snap.optString("galat", "")
                 val daftar = snap.optJSONArray("atlet")
                 if (daftar != null && daftar.length() > 0) {
                     var idx = 0
@@ -79,24 +82,59 @@ class WidgetProvider : HomeWidgetProvider() {
                 )
                 views.setTextViewText(R.id.widget_detail, atlet.optString("detail"))
                 views.setTextViewText(R.id.widget_info, atlet.optString("info"))
-                val imgPath = atlet.optString(if (mode == "box") "boxImg" else "radarImg")
-                val bmp = if (imgPath.isNotEmpty()) muatBitmapKecil(imgPath) else null
-                if (bmp != null) {
-                    views.setImageViewBitmap(R.id.widget_image, bmp)
-                    views.setViewVisibility(R.id.widget_image, View.VISIBLE)
-                    views.setViewVisibility(R.id.widget_placeholder, View.GONE)
-                } else {
-                    views.setViewVisibility(R.id.widget_image, View.GONE)
-                    views.setViewVisibility(R.id.widget_placeholder, View.VISIBLE)
+                when (mode) {
+                    "review", "pola" -> {
+                        val teks = atlet.optString(mode)
+                        views.setTextViewText(R.id.widget_teks, teks)
+                        views.setViewVisibility(R.id.widget_teks, View.VISIBLE)
+                        views.setViewVisibility(R.id.widget_image, View.GONE)
+                        views.setViewVisibility(R.id.widget_placeholder, View.GONE)
+                    }
+                    else -> {
+                        views.setViewVisibility(R.id.widget_teks, View.GONE)
+                        val imgPath = atlet.optString(
+                            if (mode == "radar") "radarImg" else "boxImg"
+                        )
+                        val bmp = if (imgPath.isNotEmpty()) muatBitmapKecil(imgPath) else null
+                        if (bmp != null) {
+                            views.setImageViewBitmap(R.id.widget_image, bmp)
+                            views.setViewVisibility(R.id.widget_image, View.VISIBLE)
+                            views.setViewVisibility(R.id.widget_placeholder, View.GONE)
+                        } else {
+                            views.setViewVisibility(R.id.widget_image, View.GONE)
+                            views.setTextViewText(
+                                R.id.widget_placeholder,
+                                if (galat.isNotEmpty()) galat
+                                else "Grafik belum tergambar — buka aplikasi sekali"
+                            )
+                            views.setViewVisibility(R.id.widget_placeholder, View.VISIBLE)
+                        }
+                    }
                 }
             } else {
                 views.setTextViewText(R.id.widget_nama, "Zona Beladiri")
                 views.setTextViewText(R.id.widget_detail, "Buka aplikasi untuk mulai")
                 views.setTextViewText(R.id.widget_info, "")
                 views.setViewVisibility(R.id.widget_image, View.GONE)
+                views.setViewVisibility(R.id.widget_teks, View.GONE)
+                views.setTextViewText(
+                    R.id.widget_placeholder,
+                    if (galat.isNotEmpty()) galat else "Belum ada data — tap + untuk input sesi"
+                )
                 views.setViewVisibility(R.id.widget_placeholder, View.VISIBLE)
             }
-            views.setTextViewText(R.id.widget_toggle, if (mode == "box") "Radar" else "Boxplot")
+            // Sorot tombol mode yang sedang tampil.
+            val modeIds = mapOf(
+                "box" to R.id.widget_mode_box,
+                "radar" to R.id.widget_mode_radar,
+                "review" to R.id.widget_mode_review,
+                "pola" to R.id.widget_mode_pola
+            )
+            for ((m, id) in modeIds) {
+                val aktif = m == mode || (mode !in modeIds && m == "box")
+                views.setInt(id, "setBackgroundColor", if (aktif) 0xFF0F766E.toInt() else 0x00000000)
+                views.setTextColor(id, if (aktif) 0xFFFFFFFF.toInt() else 0xFF0F766E.toInt())
+            }
             views.setTextViewText(R.id.widget_update, if (update.isEmpty()) "" else "update $update")
 
             views.setOnClickPendingIntent(
@@ -105,7 +143,10 @@ class WidgetProvider : HomeWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_prev, broadcast(context, ACTION_PREV, 1))
             views.setOnClickPendingIntent(R.id.widget_next, broadcast(context, ACTION_NEXT, 2))
-            views.setOnClickPendingIntent(R.id.widget_toggle, broadcast(context, ACTION_TOGGLE, 3))
+            views.setOnClickPendingIntent(R.id.widget_mode_box, broadcast(context, ACTION_MODE_BOX, 3))
+            views.setOnClickPendingIntent(R.id.widget_mode_radar, broadcast(context, ACTION_MODE_RADAR, 7))
+            views.setOnClickPendingIntent(R.id.widget_mode_review, broadcast(context, ACTION_MODE_REVIEW, 8))
+            views.setOnClickPendingIntent(R.id.widget_mode_pola, broadcast(context, ACTION_MODE_POLA, 9))
             views.setOnClickPendingIntent(
                 R.id.widget_chart_area,
                 bukaApp(context, "dashboard", atlet?.optString("id"), 4)
@@ -170,6 +211,9 @@ class WidgetProvider : HomeWidgetProvider() {
     companion object {
         const val ACTION_PREV = "com.heruwngchn.addhmescrn.WIDGET_PREV"
         const val ACTION_NEXT = "com.heruwngchn.addhmescrn.WIDGET_NEXT"
-        const val ACTION_TOGGLE = "com.heruwngchn.addhmescrn.WIDGET_TOGGLE"
+        const val ACTION_MODE_BOX = "com.heruwngchn.addhmescrn.WIDGET_MODE_BOX"
+        const val ACTION_MODE_RADAR = "com.heruwngchn.addhmescrn.WIDGET_MODE_RADAR"
+        const val ACTION_MODE_REVIEW = "com.heruwngchn.addhmescrn.WIDGET_MODE_REVIEW"
+        const val ACTION_MODE_POLA = "com.heruwngchn.addhmescrn.WIDGET_MODE_POLA"
     }
 }

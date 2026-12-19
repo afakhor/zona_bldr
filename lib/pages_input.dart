@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'charts.dart';
 import 'engine.dart';
+import 'isi_atlet.dart';
 import 'laporan_pdf.dart';
 import 'models.dart';
 import 'pages.dart';
@@ -530,6 +531,10 @@ class _LaporanPageState extends State<LaporanPage> {
           body: const Kosong(judul: 'Belum ada murid', pesan: 'Daftarkan murid dulu untuk membuat laporan.'));
     }
     final profil = hitungProfil(atlet.id, store.sesi);
+    final isi = buatIsiAtlet(
+        profil: profil,
+        sesiAtlet: store.sesiAtlet(atlet.id),
+        master: store.latihan);
     final daftar = store.sesiAtlet(atlet.id).take(12).toList();
     final tema = temaDariId(store.temaId);
     return Scaffold(
@@ -552,25 +557,15 @@ class _LaporanPageState extends State<LaporanPage> {
               ]),
               Text('${atlet.level.label} · ${fmtTanggal(DateTime.now())} · total ${profil.totalSesi} sesi',
                   style: const TextStyle(fontSize: 14)),
+              // Urutan sama persis dashboard/PDF/widget.
               const SizedBox(height: 12),
-              const Text('Distribusi Komponen (Boxplot)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-              BoxplotChart(box: profil.box),
-              const LegendaGrafik(),
-              const SizedBox(height: 12),
-              const Text('Profil Biomotorik (Radar)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-              RadarChart(atlet: profil.radar, timLain: profil.radarTimLain),
-
-              const SizedBox(height: 12),
-              const Text('Review Grafik',
+              const Text(kJudulReview,
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
               Builder(builder: (context) {
-                final review = buatReview(
-                    profil: profil,
-                    sesiAtlet: store.sesiAtlet(atlet.id),
-                    master: store.latihan);
-                Widget bagian(String judul, String isi) => Padding(
+                final review = isi.review;
+                Widget bagian(String judul, String isiTeks) => Padding(
                       padding: const EdgeInsets.only(top: 6),
-                      child: Text('$judul: $isi',
+                      child: Text('$judul: $isiTeks',
                           style: const TextStyle(fontSize: 13.5)),
                     );
                 return Column(
@@ -582,6 +577,35 @@ class _LaporanPageState extends State<LaporanPage> {
                       bagian('Cara Capai Target', review.capaiTarget),
                     ]);
               }),
+              const SizedBox(height: 12),
+              const Text(kJudulBox, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              const Text(kSubBox, style: TextStyle(fontSize: 12.5)),
+              BoxplotChart(box: profil.box),
+              const LegendaGrafik(),
+              const Text(kCatatanBox, style: TextStyle(fontSize: 12.5)),
+              const SizedBox(height: 12),
+              const Text(kJudulRadar, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              Text(kSubRadar(profil.nTimLain), style: const TextStyle(fontSize: 12.5)),
+              RadarChart(atlet: profil.radar, timLain: profil.radarTimLain),
+              const LegendaGrafik(),
+              if (profil.radar.any((v) => v == null))
+                const Text(kCatatanRadar, style: TextStyle(fontSize: 12.5)),
+              const SizedBox(height: 12),
+              const Text(kJudulPola,
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              for (final pola in [...isi.pola.box, isi.pola.radar]) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text('${pola.judul}: ${pola.nama}',
+                      style: const TextStyle(
+                          fontSize: 14, fontWeight: FontWeight.w800)),
+                ),
+                Text('${pola.penjelasan} ${pola.langkah}',
+                    style: const TextStyle(fontSize: 13.5)),
+                if (pola.labelPendamping.isNotEmpty)
+                  Text('Pola pendamping: ${pola.labelPendamping.join(', ')}.',
+                      style: const TextStyle(fontSize: 12.5)),
+              ],
               const SizedBox(height: 12),
               const Text('Sesi Terakhir & Rumus Skor', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
               const Text('Skor = hasil dibanding target level, skala 0-120% (100 = target).',

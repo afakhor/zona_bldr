@@ -1,41 +1,49 @@
-// Sinkronisasi widget homescreen: gambar grafik digambar ulang dari mesin
-// yang sama setiap data berubah; snapshot JSON dibaca Kotlin agar tombol
-// prev/next atlet dan tukar Boxplot/Radar bekerja tanpa membuka aplikasi.
+// Sinkronisasi widget homescreen: grafik digambar LANGSUNG (bukan foto
+// tangkap layar) memakai painter yang sama dengan dashboard, dan isi
+// widget sama persis dengan dashboard/PDF lewat lib/isi_atlet.dart.
+// Snapshot JSON dibaca Kotlin agar tombol atlet dan mode
+// Boxplot|Radar|Review|Pola bekerja tanpa membuka aplikasi.
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:screenshot/screenshot.dart';
 import 'charts.dart';
 import 'engine.dart';
+import 'isi_atlet.dart';
 import 'models.dart';
-import 'pola.dart';
 import 'store.dart';
 import 'theme.dart';
-
-final _shot = ScreenshotController();
 
 String _jam(DateTime t) =>
     '${t.hour.toString().padLeft(2, '0')}.${t.minute.toString().padLeft(2, '0')}';
 String _tgl(DateTime t) => '${t.day}/${t.month}/${t.year}';
 
 Future<void> sinkronWidget(AppStore store) async {
+  final tema = temaDariId(store.temaId);
+  final daftar = <Map<String, dynamic>>[];
+  String? galat;
   try {
-    final tema = temaDariId(store.temaId);
     final dir = await getApplicationSupportDirectory();
-    final daftar = <Map<String, dynamic>>[];
     for (final a in store.atlet) {
       final profil = hitungProfil(a.id, store.sesi);
-      // Ukuran bitmap widget harus kecil: RemoteViews membuang bitmap
-      // yang terlalu besar (kotak abu-abu kosong di homescreen).
-      final boxImg = await _gambar(
-          dir, 'widget_${a.id}_box.png', tema,
-          BoxplotChart(box: profil.box), 700, 300);
-      final radarImg = await _gambar(
-          dir, 'widget_${a.id}_radar.png', tema,
-          RadarChart(atlet: profil.radar, timLain: profil.radarTimLain),
-          600, 360);
+      final isi = buatIsiAtlet(
+          profil: profil,
+          sesiAtlet: store.sesiAtlet(a.id),
+          master: store.latihan);
+      // Ukuran bitmap aman RemoteViews: lebar <=720, jauh di bawah 1MB.
+      final boxImg = await _gambarLangsung(
+          dir,
+          'widget_${a.id}_box.png',
+          BoxPainter(profil.box),
+          const Size(700, 300),
+          tema.latar);
+      final radarImg = await _gambarLangsung(
+          dir,
+          'widget_${a.id}_radar.png',
+          RadarPainter(profil.radar, profil.radarTimLain),
+          const Size(600, 380),
+          tema.latar);
       final terakhir = profil.sesiTerakhir;
       daftar.add({
         'id': a.id,
@@ -43,51 +51,43 @@ Future<void> sinkronWidget(AppStore store) async {
         'level': a.level.label,
         'boxImg': boxImg,
         'radarImg': radarImg,
+        // Isi sama persis dashboard/PDF, dari sumber yang sama.
+        'review': isi.teksReview,
+        'pola': isi.teksPola,
         'detail': terakhir == null
             ? 'Belum ada sesi · tap + untuk input'
             : '${terakhir.namaLatihan} ${skorSesi(terakhir).round()}% · '
                 '${_tgl(terakhir.tanggal)}',
-        // Satu baris nama pola terpenting hasil deteksi dinamis.
-        'info': deteksiPolaAtlet(profil).ringkasWidget,
+        'info': isi.pola.ringkasWidget,
       });
     }
+  } catch (e) {
+    // Kegagalan TIDAK ditelan diam-diam: dicatat dan diteruskan ke
+    // widget sebagai placeholder jujur. Aplikasi utama tetap jalan.
+    galat = 'Grafik widget gagal digambar: $e';
+    debugPrint(galat);
+  }
+  try {
     final snapshot = {
       'atlet': daftar,
       'terpilihId': store.atletTerpilih?.id,
-      'latar': '#${tema.latar.value.toRadixString(16).padLeft(8, '0').substring(2)}',
+      'latar':
+          '#${tema.latar.value.toRadixString(16).padLeft(8, '0').substring(2)}',
       'update': _jam(DateTime.now()),
+      if (galat != null) 'galat': galat,
     };
     await HomeWidget.saveWidgetData<String>('snapshot', jsonEncode(snapshot));
     await HomeWidget.updateWidget(
         name: 'WidgetProvider', androidName: 'WidgetProvider');
-  } catch (_) {
-    // Widget gagal sinkron tidak boleh mengganggu aplikasi utama.
+  } catch (e) {
+    debugPrint('Widget gagal diperbarui: $e');
   }
 }
 
-Future<String> _gambar(Directory dir, String nama, TemaTerang tema,
-    Widget grafik, double lebar, double tinggi) async {
-  final bytes = await _shot.captureFromWidget(
-    MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: tema.themeData,
-      home: Scaffold(
-        backgroundColor: tema.latar,
-        body: Container(
-          width: lebar,
-          height: tinggi,
-          color: tema.latar,
-          padding: const EdgeInsets.all(18),
-          child: grafik,
-        ),
-      ),
-    ),
-    targetSize: Size(lebar, tinggi),
-    // pixelRatio 1: bitmap akhir 700x300 / 600x360 (<1MB) aman untuk
-    // batas RemoteViews; pixelRatio 2 membuat sistem membuang gambar.
-    pixelRatio: 1,
-    delay: const Duration(milliseconds: 60),
-  );
+Future<String> _gambarLangsung(Directory dir, String nama,
+    CustomPainter painter, Size ukuran, Color latar) async {
+  final bytes = await gambarGrafikPng(
+      painter: painter, ukuran: ukuran, latar: latar, skala: 1);
   final file = File('${dir.path}/$nama');
   await file.writeAsBytes(bytes, flush: true);
   return file.path;

@@ -1,48 +1,21 @@
 // Laporan orang tua berupa PDF A4 (bukan gambar, agar tidak pecah).
-// Isi: kepala berlambang, grafik boxplot+radar dari mesin yang sama,
-// review input-proses-output, tabel sesi mentah + rumus, dan halaman
+// Isi sama persis dashboard/widget (lib/isi_atlet.dart): review,
+// boxplot, radar, pola boxplot, pola radar, tabel sesi mentah + rumus,
+// dan halaman
 // terakhir lambang BABE CLUB + gambar Heru Wingchun air terjun berdampingan.
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:screenshot/screenshot.dart';
 import 'charts.dart';
 import 'engine.dart';
+import 'isi_atlet.dart';
 import 'models.dart';
 import 'pages.dart' show fmtTanggal;
-import 'pola.dart';
 import 'store.dart';
 
-Future<Uint8List> _tangkapGrafik(Widget grafik, double tinggi) async {
-  // Pola sama dengan widget_sync.dart yang sudah terbukti jalan di CI/HP.
-  final Uint8List? bytes = await ScreenshotController().captureFromWidget(
-    MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData.light(),
-      home: Scaffold(
-        backgroundColor: Colors.white,
-        body: Container(
-          width: 720,
-          height: tinggi,
-          color: Colors.white,
-          padding: const EdgeInsets.all(12),
-          child: grafik,
-        ),
-      ),
-    ),
-    targetSize: Size(720, tinggi),
-    pixelRatio: 3,
-    delay: const Duration(milliseconds: 120),
-  );
-  if (bytes == null || bytes.isEmpty) {
-    throw Exception('grafik gagal digambar');
-  }
-  return bytes;
-}
 
 pw.Widget _judulBagian(String teks) => pw.Padding(
       padding: const pw.EdgeInsets.only(top: 16, bottom: 6),
@@ -72,28 +45,27 @@ Future<File> buatPdfLaporan({
 }) async {
   final profil = hitungProfil(atlet.id, store.sesi);
   final daftar = store.sesiAtlet(atlet.id); // terbaru dulu
-  final review = buatReview(
+  final isi = buatIsiAtlet(
       profil: profil, sesiAtlet: daftar, master: store.latihan);
-  final pola = deteksiPolaAtlet(profil);
+  final review = isi.review;
+  final pola = isi.pola;
 
   final logoBytes =
       (await rootBundle.load('assets/images/logo.png')).buffer.asUint8List();
   final splashBytes =
       (await rootBundle.load('assets/images/splash.png')).buffer.asUint8List();
   if (!context.mounted) throw Exception('halaman sudah ditutup');
-  final boxBytes = await _tangkapGrafik(
-    Column(mainAxisSize: MainAxisSize.min, children: [
-      BoxplotChart(box: profil.box),
-      const SizedBox(height: 8),
-      const LegendaGrafik(),
-    ]),
-    320,
-  );
-  if (!context.mounted) throw Exception('halaman sudah ditutup');
-  final radarBytes = await _tangkapGrafik(
-    RadarChart(atlet: profil.radar, timLain: profil.radarTimLain),
-    340,
-  );
+  // Grafik digambar LANGSUNG memakai painter dashboard, skala 3 tajam.
+  final boxBytes = await gambarGrafikPng(
+      painter: BoxPainter(profil.box),
+      ukuran: const Size(720, 300),
+      latar: Colors.white,
+      skala: 3);
+  final radarBytes = await gambarGrafikPng(
+      painter: RadarPainter(profil.radar, profil.radarTimLain),
+      ukuran: const Size(660, 380),
+      latar: Colors.white,
+      skala: 3);
 
   final logo = pw.MemoryImage(logoBytes);
   final splash = pw.MemoryImage(splashBytes);
@@ -142,41 +114,40 @@ Future<File> buatPdfLaporan({
           style: const pw.TextStyle(fontSize: 11.5),
         ),
 
-        _judulBagian('Distribusi Komponen (Boxplot)'),
-        pw.Image(pw.MemoryImage(boxBytes), width: 523),
-        pw.Text(
-          'Kotak = sebaran tengah hasil, garis di dalam kotak = nilai '
-          'tengah (median), titik merah = sesi terakhir, garis hijau = '
-          'rata-rata tim lain, garis putus-putus kuning = target 100. '
-          'Komponen dengan data kurang dari 5 sesi ditampilkan sebagai '
-          'titik-titik apa adanya.',
-          style: const pw.TextStyle(fontSize: 10.5, color: PdfColors.grey700),
-        ),
-
-        _judulBagian('Profil Biomotorik (Radar)'),
-        pw.Image(pw.MemoryImage(radarBytes), width: 460),
-        pw.Text(
-          'Hijau = atlet ini (rata-rata berbobot 5 sesi terakhir per '
-          'dimensi, sesi terbaru berbobot terbesar), biru = rata-rata '
-          'tim lain, lingkaran kuning = target 100%. Dimensi tanpa data '
-          'dibiarkan kosong apa adanya.',
-          style: const pw.TextStyle(fontSize: 10.5, color: PdfColors.grey700),
-        ),
-
-        _judulBagian('Review Grafik: Input - Proses - Output'),
+        // Urutan sama persis dashboard/widget: Review, Boxplot,
+        // Radar, Pola boxplot, Pola radar (lib/isi_atlet.dart).
+        _judulBagian(kJudulReview),
         _bagianReview('Latihan (Input)', review.input),
         _bagianReview('Proses', review.proses),
         _bagianReview('Progres (Output)', review.progres),
         _bagianReview('Cara Capai Target', review.capaiTarget),
 
-        _judulBagian('Pola Grafik (Deteksi Dinamis)'),
-        pw.Text(
-          'Nama pola dirakit dari angka sesi atlet ini sendiri: pola '
-          'dasar bentuk grafiknya, posisinya terhadap target, '
-          'konsistensinya, trennya, dan kejadian khususnya.',
-          style: const pw.TextStyle(fontSize: 10.5, color: PdfColors.grey700),
-        ),
-        pw.SizedBox(height: 6),
+        _judulBagian(kJudulBox),
+        pw.Text(kSubBox,
+            style:
+                const pw.TextStyle(fontSize: 10.5, color: PdfColors.grey700)),
+        pw.Image(pw.MemoryImage(boxBytes), width: 523),
+        pw.Text(kLegendaTeks,
+            style:
+                const pw.TextStyle(fontSize: 10.5, color: PdfColors.grey700)),
+        pw.Text(kCatatanBox,
+            style:
+                const pw.TextStyle(fontSize: 10.5, color: PdfColors.grey700)),
+
+        _judulBagian(kJudulRadar),
+        pw.Text(kSubRadar(profil.nTimLain),
+            style:
+                const pw.TextStyle(fontSize: 10.5, color: PdfColors.grey700)),
+        pw.Image(pw.MemoryImage(radarBytes), width: 460),
+        pw.Text(kLegendaTeks,
+            style:
+                const pw.TextStyle(fontSize: 10.5, color: PdfColors.grey700)),
+        if (profil.radar.any((v) => v == null))
+          pw.Text(kCatatanRadar,
+              style: const pw.TextStyle(
+                  fontSize: 10.5, color: PdfColors.grey700)),
+
+        _judulBagian(kJudulPola),
         for (final p in [...pola.box, pola.radar]) ...[
           pw.RichText(
             text: pw.TextSpan(children: [

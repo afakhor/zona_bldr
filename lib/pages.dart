@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'charts.dart';
 import 'engine.dart';
+import 'isi_atlet.dart';
 import 'models.dart';
 import 'pola.dart';
 import 'store.dart';
@@ -56,6 +57,11 @@ class DashboardPage extends StatelessWidget {
       );
     }
     final profil = hitungProfil(atlet.id, store.sesi);
+    // Satu isi untuk dashboard = PDF = widget (lib/isi_atlet.dart).
+    final isi = buatIsiAtlet(
+        profil: profil,
+        sesiAtlet: store.sesiAtlet(atlet.id),
+        master: store.latihan);
     final terakhir = profil.sesiTerakhir;
     return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
       Row(children: [
@@ -101,10 +107,7 @@ class DashboardPage extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Builder(builder: (context) {
-            final review = buatReview(
-                profil: profil,
-                sesiAtlet: store.sesiAtlet(atlet.id),
-                master: store.latihan);
+            final review = isi.review;
             Widget bagian(String judul, String isi) => Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Column(
@@ -122,7 +125,7 @@ class DashboardPage extends StatelessWidget {
             return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Review Grafik',
+                  const Text(kJudulReview,
                       style:
                           TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 10),
@@ -139,15 +142,15 @@ class DashboardPage extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Distribusi Komponen (Boxplot)', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-            Text('Skala 0-120% target · garis hijau rata-rata tim lain · tap komponen untuk melihat sesi asalnya',
+            const Text(kJudulBox, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            Text(kSubBox,
                 style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700)),
             const SizedBox(height: 8),
             BoxplotChart(box: profil.box, onTapKomponen: (i) => _detailKomponen(context, i, profil)),
             const SizedBox(height: 6),
             const LegendaGrafik(),
             const SizedBox(height: 6),
-            Text('Komponen dengan data <5 sesi ditampilkan sebagai titik sesi (data belum cukup), bukan box palsu.',
+            Text(kCatatanBox,
                 style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700)),
           ]),
         ),
@@ -157,35 +160,35 @@ class DashboardPage extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Profil Biomotorik (Radar 10 Dimensi)', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-            Text('5 sesi terakhir berbobot, terbaru paling berat · lingkaran 100 = target · tim lain n=${profil.nTimLain} atlet',
+            const Text(kJudulRadar, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            Text(kSubRadar(profil.nTimLain),
                 style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700)),
             RadarChart(atlet: profil.radar, timLain: profil.radarTimLain),
             const LegendaGrafik(),
             if (profil.radar.any((v) => v == null))
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: Text('Dimensi pudar = belum ada data sesi untuk dimensi itu.',
+                child: Text(kCatatanRadar,
                     style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700)),
               ),
           ]),
         ),
       ),
       const SizedBox(height: 12),
-      _kartuPola(context, profil),
+      _kartuPola(context, isi),
     ]);
   }
 
   // Kartu Pola Grafik: nama pola hasil deteksi dinamis + cerita latihan
   // atletnya. Tap satu pola untuk rincian angka asal polanya.
-  Widget _kartuPola(BuildContext context, ProfilAtlet profil) {
-    final pola = deteksiPolaAtlet(profil);
+  Widget _kartuPola(BuildContext context, IsiAtlet isi) {
+    final pola = isi.pola;
     final semua = [...pola.box, pola.radar];
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Pola Grafik',
+          const Text(kJudulPola,
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           for (final p in semua) ...[

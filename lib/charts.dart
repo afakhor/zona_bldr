@@ -1,5 +1,7 @@
 // Grafik boxplot & radar di atas latar terang, skala tunggal 0-120% target.
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'engine.dart';
 import 'models.dart';
@@ -21,15 +23,15 @@ class BoxplotChart extends StatelessWidget {
                 if (i >= 0 && i < 7) onTapKomponen!(i);
               },
         child: CustomPaint(
-            size: Size(c.maxWidth, 230), painter: _BoxPainter(box)),
+            size: Size(c.maxWidth, 230), painter: BoxPainter(box)),
       );
     });
   }
 }
 
-class _BoxPainter extends CustomPainter {
+class BoxPainter extends CustomPainter {
   final List<BoxStat> box;
-  _BoxPainter(this.box);
+  BoxPainter(this.box);
   @override
   void paint(Canvas canvas, Size size) {
     const kiri = 40.0, atas = 12.0, bawah = 34.0;
@@ -117,7 +119,7 @@ class _BoxPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _BoxPainter old) => old.box != box;
+  bool shouldRepaint(covariant BoxPainter old) => old.box != box;
 }
 
 class RadarChart extends StatelessWidget {
@@ -129,15 +131,15 @@ class RadarChart extends StatelessWidget {
     return LayoutBuilder(builder: (context, c) {
       return CustomPaint(
           size: Size(c.maxWidth, 300),
-          painter: _RadarPainter(atlet, timLain));
+          painter: RadarPainter(atlet, timLain));
     });
   }
 }
 
-class _RadarPainter extends CustomPainter {
+class RadarPainter extends CustomPainter {
   final List<double?> atlet;
   final List<double?> timLain;
-  _RadarPainter(this.atlet, this.timLain);
+  RadarPainter(this.atlet, this.timLain);
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
@@ -238,7 +240,7 @@ class _RadarPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _RadarPainter old) =>
+  bool shouldRepaint(covariant RadarPainter old) =>
       old.atlet != atlet || old.timLain != timLain;
 }
 
@@ -259,4 +261,33 @@ class LegendaGrafik extends StatelessWidget {
       item(WarnaGrafik.terakhir, 'Sesi terakhir'),
     ]);
   }
+}
+
+/// Gambar grafik LANGSUNG ke PNG memakai painter yang sama dengan
+/// dashboard (bukan foto tangkap layar). Dipakai widget homescreen
+/// (skala 1, aman RemoteViews) dan PDF orang tua (skala besar, tajam).
+Future<Uint8List> gambarGrafikPng({
+  required CustomPainter painter,
+  required Size ukuran,
+  required Color latar,
+  double skala = 1,
+}) async {
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  canvas.scale(skala);
+  canvas.drawRect(Offset.zero & ukuran, Paint()..color = latar);
+  const pad = 12.0;
+  canvas.translate(pad, pad);
+  painter.paint(
+      canvas, Size(ukuran.width - pad * 2, ukuran.height - pad * 2));
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(
+      (ukuran.width * skala).round(), (ukuran.height * skala).round());
+  final data = await image.toByteData(format: ui.ImageByteFormat.png);
+  image.dispose();
+  picture.dispose();
+  if (data == null || data.lengthInBytes == 0) {
+    throw StateError('grafik gagal digambar langsung');
+  }
+  return data.buffer.asUint8List();
 }
