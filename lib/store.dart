@@ -64,6 +64,7 @@ class AppStore extends ChangeNotifier {
         .map((e) => Latihan.fromJson(Map<String, dynamic>.from(e as Map)))
         .toList();
     if (lat.isNotEmpty) latihan = lat;
+    lengkapiMasterBawaan(latihan);
     sesi = ((j['sesi'] as List?) ?? [])
         .map((e) => Sesi.fromJson(Map<String, dynamic>.from(e as Map)))
         .toList();
@@ -143,7 +144,7 @@ class AppStore extends ChangeNotifier {
             atletId: id,
             latihanId: '',
             namaLatihan: nama,
-            klasifikasi: klas.isEmpty ? 'COORDINATION' : klas,
+            daftarKlasifikasi: [klas.isEmpty ? 'COORDINATION' : klas],
             satuan: isReps ? 'reps' : 'detik',
             arah: (!isReps && cepat)
                 ? Arah.makinKecilBagus

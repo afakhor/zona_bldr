@@ -199,16 +199,21 @@ ProfilAtlet hitungProfil(String atletId, List<Sesi> semuaSesi) {
   final sesiPerBox = List.generate(7, (_) => <Sesi>[]);
   final skorPerRadar = List.generate(10, (_) => <double>[]);
   for (final s in mine) {
-    final p = petaKlasifikasi(s.klasifikasi);
-    sesiPerBox[p[0]].add(s);
-    skorPerRadar[p[1]].add(skorSesi(s));
+    for (final b in poinBoxDariDaftar(s.daftarKlasifikasi)) {
+      sesiPerBox[b].add(s);
+    }
+    for (final r in poinRadarDariDaftar(s.daftarKlasifikasi)) {
+      skorPerRadar[r].add(skorSesi(s));
+    }
   }
 
   // Rata-rata tim lain per komponen box: rata-rata skor terakhir tiap atlet lain.
   double? rataBoxTim(int boxIdx) {
     final perAtlet = <String, Sesi>{};
     for (final s in _urut(others)) {
-      if (petaKlasifikasi(s.klasifikasi)[0] == boxIdx) perAtlet[s.atletId] = s;
+      if (poinBoxDariDaftar(s.daftarKlasifikasi).contains(boxIdx)) {
+        perAtlet[s.atletId] = s;
+      }
     }
     if (perAtlet.isEmpty) return null;
     final vals = perAtlet.values.map(skorSesi).toList();
@@ -216,7 +221,7 @@ ProfilAtlet hitungProfil(String atletId, List<Sesi> semuaSesi) {
   }
 
   int nBoxTim(int boxIdx) => others
-      .where((s) => petaKlasifikasi(s.klasifikasi)[0] == boxIdx)
+      .where((s) => poinBoxDariDaftar(s.daftarKlasifikasi).contains(boxIdx))
       .map((s) => s.atletId)
       .toSet()
       .length;
@@ -232,7 +237,7 @@ ProfilAtlet hitungProfil(String atletId, List<Sesi> semuaSesi) {
   final radarTim = List<double?>.generate(10, (dim) {
     final perAtlet = <String, List<double>>{};
     for (final s in _urut(others)) {
-      if (petaKlasifikasi(s.klasifikasi)[1] == dim) {
+      if (poinRadarDariDaftar(s.daftarKlasifikasi).contains(dim)) {
         perAtlet.putIfAbsent(s.atletId, () => []).add(skorSesi(s));
       }
     }
@@ -366,7 +371,7 @@ ReviewAtlet buatReview({
     konsistensi = 'Hasil latihan tergolong $kata '
         '(sebaran tengah rata-rata ${rataIqr.round()} poin).';
   }
-  final boxTerakhir = profil.box[petaKlasifikasi(terakhir.klasifikasi)[0]];
+  final boxTerakhir = profil.box[poinBoxDariDaftar(terakhir.daftarKlasifikasi).first];
   final vsMedian = skorSesi(terakhir) - boxTerakhir.median;
   final trenTxt = boxTerakhir.n < 3
       ? 'Sesi terakhir belum cukup pembanding untuk dinilai trennya.'
@@ -407,7 +412,7 @@ ReviewAtlet buatReview({
     final skorLemah = profil.radar[lemah]!;
     final kurang = math.max(0, 100 - skorLemah);
     final kandidat = master
-        .where((l) => petaKlasifikasi(l.klasifikasi)[1] == lemah)
+        .where((l) => poinRadarDariDaftar(l.daftarKlasifikasi).contains(lemah))
         .toList();
     final namaLatihan = kandidat.isEmpty
         ? 'latihan komponen ${kDimensiRadar[lemah]}'
@@ -421,7 +426,7 @@ ReviewAtlet buatReview({
     } else {
       // Tren skor dimensi terlemah: kemiringan sesi terakhir (maks 8).
       final skorDim = sesi
-          .where((s) => petaKlasifikasi(s.klasifikasi)[1] == lemah)
+          .where((s) => poinRadarDariDaftar(s.daftarKlasifikasi).contains(lemah))
           .map(skorSesi)
           .toList();
       String perkiraan;

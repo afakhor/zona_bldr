@@ -194,7 +194,7 @@ Future<File> buatPdfLaporan({
               for (final s in daftar)
                 [
                   fmtTanggal(s.tanggal),
-                  '${s.namaLatihan}\n(${s.klasifikasi})',
+                  '${s.namaLatihan}\n(${s.daftarKlasifikasi.join(', ')})',
                   s.level.label,
                   rumusSesi(s),
                   '${skorSesi(s).round()}%',

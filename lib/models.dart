@@ -41,8 +41,8 @@ class Atlet {
 class Latihan {
   final String id;
   String nama;
-  String klasifikasi;
-  String satuan; // reps / detik / cm
+  List<String> daftarKlasifikasi; // pertama = utama
+  String satuan; // reps / detik / cm / putaran
   Arah arah;
   Agregasi agregasi;
   double targetJunior;
@@ -50,18 +50,21 @@ class Latihan {
   Latihan({
     required this.id,
     required this.nama,
-    required this.klasifikasi,
+    required this.daftarKlasifikasi,
     required this.satuan,
     required this.arah,
     required this.agregasi,
     required this.targetJunior,
     required this.targetSenior,
   });
+  String get klasifikasi =>
+      daftarKlasifikasi.isEmpty ? 'COORDINATION' : daftarKlasifikasi.first;
   double target(Level l) => l == Level.junior ? targetJunior : targetSenior;
   Map<String, dynamic> toJson() => {
         'id': id,
         'nama': nama,
         'klasifikasi': klasifikasi,
+        'daftarKlasifikasi': daftarKlasifikasi,
         'satuan': satuan,
         'arah': arah.name,
         'agregasi': agregasi.name,
@@ -71,7 +74,7 @@ class Latihan {
   factory Latihan.fromJson(Map<String, dynamic> j) => Latihan(
         id: j['id'].toString(),
         nama: (j['nama'] ?? '').toString(),
-        klasifikasi: normalKlasifikasi((j['klasifikasi'] ?? '').toString()),
+        daftarKlasifikasi: bacaDaftarKlasifikasi(j),
         satuan: (j['satuan'] ?? 'reps').toString(),
         arah: Arah.values.firstWhere((e) => e.name == j['arah'],
             orElse: () => Arah.makinBesarBagus),
@@ -89,7 +92,7 @@ class Sesi {
   final String atletId;
   final String latihanId;
   final String namaLatihan;
-  final String klasifikasi;
+  final List<String> daftarKlasifikasi; // snapshot, pertama = utama
   final String satuan;
   final Arah arah;
   final Agregasi agregasi;
@@ -97,12 +100,14 @@ class Sesi {
   final Level level; // level yang dipakai sesi ini
   DateTime tanggal;
   List<double> sets;
+  String get klasifikasi =>
+      daftarKlasifikasi.isEmpty ? 'COORDINATION' : daftarKlasifikasi.first;
   Sesi({
     required this.id,
     required this.atletId,
     required this.latihanId,
     required this.namaLatihan,
-    required this.klasifikasi,
+    required this.daftarKlasifikasi,
     required this.satuan,
     required this.arah,
     required this.agregasi,
@@ -117,6 +122,7 @@ class Sesi {
         'latihanId': latihanId,
         'namaLatihan': namaLatihan,
         'klasifikasi': klasifikasi,
+        'daftarKlasifikasi': daftarKlasifikasi,
         'satuan': satuan,
         'arah': arah.name,
         'agregasi': agregasi.name,
@@ -130,7 +136,7 @@ class Sesi {
         atletId: j['atletId'].toString(),
         latihanId: (j['latihanId'] ?? '').toString(),
         namaLatihan: (j['namaLatihan'] ?? '').toString(),
-        klasifikasi: normalKlasifikasi((j['klasifikasi'] ?? '').toString()),
+        daftarKlasifikasi: bacaDaftarKlasifikasi(j),
         satuan: (j['satuan'] ?? 'reps').toString(),
         arah: Arah.values.firstWhere((e) => e.name == j['arah'],
             orElse: () => Arah.makinBesarBagus),
@@ -223,23 +229,80 @@ String normalKlasifikasi(String s) {
 List<int> petaKlasifikasi(String klasifikasi) =>
     kPetaKlasifikasi[normalKlasifikasi(klasifikasi)] ?? const [3, 7];
 
+/// Baca daftar klasifikasi format baru; format lama klasifikasi tunggal
+/// dibaca menjadi daftar isi 1. Kosong -> COORDINATION.
+List<String> bacaDaftarKlasifikasi(Map<String, dynamic> j) {
+  final mentah = j['daftarKlasifikasi'];
+  final hasil = <String>[];
+  if (mentah is List) {
+    for (final e in mentah) {
+      final k = normalKlasifikasi(e.toString());
+      if (k.isNotEmpty && !hasil.contains(k)) hasil.add(k);
+    }
+  }
+  if (hasil.isEmpty) {
+    final tunggal = normalKlasifikasi((j['klasifikasi'] ?? '').toString());
+    hasil.add(tunggal.isEmpty ? 'COORDINATION' : tunggal);
+  }
+  return hasil;
+}
+
+/// Poin boxplot unik yang kena daftar klasifikasi (tidak dobel).
+Set<int> poinBoxDariDaftar(List<String> daftar) =>
+    daftar.map((k) => petaKlasifikasi(k)[0]).toSet();
+
+/// Poin radar unik yang kena daftar klasifikasi (tidak dobel).
+Set<int> poinRadarDariDaftar(List<String> daftar) =>
+    daftar.map((k) => petaKlasifikasi(k)[1]).toSet();
+
 /// Master latihan awal. Target = total 3 set (reps/detik tahan) kecuali
 /// latihan "terbaik" (sprint, lompat, reaksi) yang memakai hasil terbaik.
 List<Latihan> latihanBawaan() => [
-      Latihan(id: 'push-up', nama: 'Push Up', klasifikasi: 'MUSCULAR ENDURANCE', satuan: 'reps', arah: Arah.makinBesarBagus, agregasi: Agregasi.total, targetJunior: 45, targetSenior: 75),
-      Latihan(id: 'sit-up', nama: 'Sit Up', klasifikasi: 'MUSCULAR ENDURANCE', satuan: 'reps', arah: Arah.makinBesarBagus, agregasi: Agregasi.total, targetJunior: 45, targetSenior: 75),
-      Latihan(id: 'squat', nama: 'Squat', klasifikasi: 'STRENGTH', satuan: 'reps', arah: Arah.makinBesarBagus, agregasi: Agregasi.total, targetJunior: 45, targetSenior: 75),
-      Latihan(id: 'plank', nama: 'Plank', klasifikasi: 'CORE STABILITY', satuan: 'detik', arah: Arah.makinBesarBagus, agregasi: Agregasi.total, targetJunior: 180, targetSenior: 270),
-      Latihan(id: 'kuda-kuda', nama: 'Kuda-Kuda', klasifikasi: 'BALANCE', satuan: 'detik', arah: Arah.makinBesarBagus, agregasi: Agregasi.total, targetJunior: 180, targetSenior: 270),
-      Latihan(id: 'sprint-20m', nama: 'Sprint 20m', klasifikasi: 'SPEED ENDURANCE', satuan: 'detik', arah: Arah.makinKecilBagus, agregasi: Agregasi.terbaikKecil, targetJunior: 3.8, targetSenior: 3.2),
-      Latihan(id: 'shuttle-run', nama: 'Shuttle Run', klasifikasi: 'AGILITY', satuan: 'detik', arah: Arah.makinKecilBagus, agregasi: Agregasi.terbaikKecil, targetJunior: 12, targetSenior: 10),
-      Latihan(id: 'reaksi-tangkap', nama: 'Reaksi Tangkap', klasifikasi: 'REACTIVE SPEED', satuan: 'detik', arah: Arah.makinKecilBagus, agregasi: Agregasi.terbaikKecil, targetJunior: 0.35, targetSenior: 0.28),
-      Latihan(id: 'lompat-vertikal', nama: 'Lompat Vertikal', klasifikasi: 'POWER', satuan: 'cm', arah: Arah.makinBesarBagus, agregasi: Agregasi.terbaikBesar, targetJunior: 35, targetSenior: 45),
-      Latihan(id: 'sit-reach', nama: 'Sit and Reach', klasifikasi: 'DYNAMIC FLEXIBILITY', satuan: 'cm', arah: Arah.makinBesarBagus, agregasi: Agregasi.terbaikBesar, targetJunior: 15, targetSenior: 22),
-      Latihan(id: 'tendangan-beruntun', nama: 'Tendangan Beruntun', klasifikasi: 'SPEED ENDURANCE', satuan: 'reps', arah: Arah.makinBesarBagus, agregasi: Agregasi.total, targetJunior: 30, targetSenior: 45),
-      Latihan(id: 'pukulan-beruntun', nama: 'Pukulan Beruntun', klasifikasi: 'REACTIVE SPEED', satuan: 'reps', arah: Arah.makinBesarBagus, agregasi: Agregasi.total, targetJunior: 45, targetSenior: 75),
-      Latihan(id: 'keseimbangan-satu-kaki', nama: 'Keseimbangan Satu Kaki', klasifikasi: 'BALANCE', satuan: 'detik', arah: Arah.makinBesarBagus, agregasi: Agregasi.total, targetJunior: 90, targetSenior: 150),
-      Latihan(id: 'mobilitas-pinggul', nama: 'Mobilitas Pinggul', klasifikasi: 'MOBILITY', satuan: 'cm', arah: Arah.makinBesarBagus, agregasi: Agregasi.terbaikBesar, targetJunior: 12, targetSenior: 18),
-      Latihan(id: 'antisipasi-arah', nama: 'Antisipasi Arah', klasifikasi: 'ANTICIPATION&SPATIAL AWARENESS', satuan: 'reps', arah: Arah.makinBesarBagus, agregasi: Agregasi.total, targetJunior: 24, targetSenior: 36),
-      Latihan(id: 'open-agility-drill', nama: 'Open Agility Drill', klasifikasi: 'OPEN AGILITY', satuan: 'detik', arah: Arah.makinKecilBagus, agregasi: Agregasi.terbaikKecil, targetJunior: 14, targetSenior: 11),
+      Latihan(id: 'push-up', nama: 'Push Up', daftarKlasifikasi: ['MUSCULAR ENDURANCE', 'STRENGTH', 'CORE STABILITY'], satuan: 'reps', arah: Arah.makinBesarBagus, agregasi: Agregasi.total, targetJunior: 45, targetSenior: 75),
+      Latihan(id: 'sit-up', nama: 'Sit Up', daftarKlasifikasi: ['MUSCULAR ENDURANCE'], satuan: 'reps', arah: Arah.makinBesarBagus, agregasi: Agregasi.total, targetJunior: 45, targetSenior: 75),
+      Latihan(id: 'squat', nama: 'Squat', daftarKlasifikasi: ['STRENGTH'], satuan: 'reps', arah: Arah.makinBesarBagus, agregasi: Agregasi.total, targetJunior: 45, targetSenior: 75),
+      Latihan(id: 'plank', nama: 'Plank', daftarKlasifikasi: ['CORE STABILITY'], satuan: 'detik', arah: Arah.makinBesarBagus, agregasi: Agregasi.total, targetJunior: 180, targetSenior: 270),
+      Latihan(id: 'kuda-kuda', nama: 'Kuda-Kuda', daftarKlasifikasi: ['BALANCE'], satuan: 'detik', arah: Arah.makinBesarBagus, agregasi: Agregasi.total, targetJunior: 180, targetSenior: 270),
+      Latihan(id: 'sprint-20m', nama: 'Sprint 20m', daftarKlasifikasi: ['SPEED ENDURANCE'], satuan: 'detik', arah: Arah.makinKecilBagus, agregasi: Agregasi.terbaikKecil, targetJunior: 3.8, targetSenior: 3.2),
+      Latihan(id: 'shuttle-run', nama: 'Shuttle Run', daftarKlasifikasi: ['AGILITY'], satuan: 'detik', arah: Arah.makinKecilBagus, agregasi: Agregasi.terbaikKecil, targetJunior: 12, targetSenior: 10),
+      Latihan(id: 'reaksi-tangkap', nama: 'Reaksi Tangkap', daftarKlasifikasi: ['REACTIVE SPEED'], satuan: 'detik', arah: Arah.makinKecilBagus, agregasi: Agregasi.terbaikKecil, targetJunior: 0.35, targetSenior: 0.28),
+      Latihan(id: 'lompat-vertikal', nama: 'Lompat Vertikal', daftarKlasifikasi: ['POWER'], satuan: 'cm', arah: Arah.makinBesarBagus, agregasi: Agregasi.terbaikBesar, targetJunior: 35, targetSenior: 45),
+      Latihan(id: 'sit-reach', nama: 'Sit and Reach', daftarKlasifikasi: ['DYNAMIC FLEXIBILITY'], satuan: 'cm', arah: Arah.makinBesarBagus, agregasi: Agregasi.terbaikBesar, targetJunior: 15, targetSenior: 22),
+      Latihan(id: 'tendangan-beruntun', nama: 'Tendangan Beruntun', daftarKlasifikasi: ['SPEED ENDURANCE'], satuan: 'reps', arah: Arah.makinBesarBagus, agregasi: Agregasi.total, targetJunior: 30, targetSenior: 45),
+      Latihan(id: 'pukulan-beruntun', nama: 'Pukulan Beruntun', daftarKlasifikasi: ['REACTIVE SPEED'], satuan: 'reps', arah: Arah.makinBesarBagus, agregasi: Agregasi.total, targetJunior: 45, targetSenior: 75),
+      Latihan(id: 'keseimbangan-satu-kaki', nama: 'Keseimbangan Satu Kaki', daftarKlasifikasi: ['BALANCE'], satuan: 'detik', arah: Arah.makinBesarBagus, agregasi: Agregasi.total, targetJunior: 90, targetSenior: 150),
+      Latihan(id: 'mobilitas-pinggul', nama: 'Mobilitas Pinggul', daftarKlasifikasi: ['MOBILITY'], satuan: 'cm', arah: Arah.makinBesarBagus, agregasi: Agregasi.terbaikBesar, targetJunior: 12, targetSenior: 18),
+      Latihan(id: 'antisipasi-arah', nama: 'Antisipasi Arah', daftarKlasifikasi: ['ANTICIPATION&SPATIAL AWARENESS'], satuan: 'reps', arah: Arah.makinBesarBagus, agregasi: Agregasi.total, targetJunior: 24, targetSenior: 36),
+      Latihan(id: 'open-agility-drill', nama: 'Open Agility Drill', daftarKlasifikasi: ['OPEN AGILITY'], satuan: 'detik', arah: Arah.makinKecilBagus, agregasi: Agregasi.terbaikKecil, targetJunior: 14, targetSenior: 11),
+      Latihan(id: 'gerak-dasar', nama: 'Gerak Dasar', daftarKlasifikasi: ['COORDINATION', 'BALANCE', 'MOBILITY', 'FLEXIBILITY', 'ANTICIPATION&SPATIAL AWARENESS'], satuan: 'reps', arah: Arah.makinBesarBagus, agregasi: Agregasi.total, targetJunior: 30, targetSenior: 60),
+      Latihan(id: 'gerak-jurus', nama: 'Gerak Jurus', daftarKlasifikasi: ['COORDINATION', 'BALANCE', 'MOBILITY', 'CORE STABILITY', 'ANTICIPATION&SPATIAL AWARENESS', 'AGILITY', 'OPEN AGILITY'], satuan: 'putaran', arah: Arah.makinBesarBagus, agregasi: Agregasi.total, targetJunior: 3, targetSenior: 6),
     ];
+
+/// Lengkapi master lama: tambah Gerak Dasar/Jurus bila id belum ada, dan
+/// Push Up bawaan lama persis (belum diedit user) jadi multi-klasifikasi.
+/// Pilihan user yang sudah diubah tidak ditimpa. True bila ada perubahan.
+bool lengkapiMasterBawaan(List<Latihan> master) {
+  var berubah = false;
+  final bawaan = latihanBawaan();
+  for (final id in ['gerak-dasar', 'gerak-jurus']) {
+    if (!master.any((l) => l.id == id)) {
+      master.add(bawaan.firstWhere((l) => l.id == id));
+      berubah = true;
+    }
+  }
+  for (final l in master) {
+    if (l.id == 'push-up' &&
+        l.nama == 'Push Up' &&
+        l.daftarKlasifikasi.length == 1 &&
+        l.daftarKlasifikasi.first == 'MUSCULAR ENDURANCE' &&
+        l.satuan == 'reps' &&
+        l.arah == Arah.makinBesarBagus &&
+        l.agregasi == Agregasi.total &&
+        l.targetJunior == 45 &&
+        l.targetSenior == 75) {
+      l.daftarKlasifikasi = ['MUSCULAR ENDURANCE', 'STRENGTH', 'CORE STABILITY'];
+      berubah = true;
+    }
+  }
+  return berubah;
+}

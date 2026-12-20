@@ -19,6 +19,15 @@ String labelKlasifikasi(String k) => k
         : '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
     .join(' ');
 
+/// Klasifikasi utama + pendamping ringkas.
+String labelDaftarKlasifikasi(List<String> daftar) {
+  if (daftar.isEmpty) return labelKlasifikasi('COORDINATION');
+  final utama = labelKlasifikasi(daftar.first);
+  if (daftar.length == 1) return utama;
+  return '$utama +${daftar.length - 1} '
+      '(${daftar.skip(1).map(labelKlasifikasi).join(', ')})';
+}
+
 /// Urutan opsi latihan: klasifikasi A-Z, di dalamnya nama latihan A-Z.
 int bandingLatihan(Latihan a, Latihan b) {
   final k = a.klasifikasi.toLowerCase().compareTo(b.klasifikasi.toLowerCase());
@@ -134,7 +143,7 @@ class InputPageState extends State<InputPage> {
                                           : FontWeight.w700)),
                               const SizedBox(height: 2),
                               Text(
-                                '${labelKlasifikasi(l.klasifikasi)} · target '
+                                '${labelDaftarKlasifikasi(l.daftarKlasifikasi)} · target '
                                 '${level.label} ${fmtAngka(l.target(level))} '
                                 '${l.satuan} · '
                                 '${l.arah == Arah.makinBesarBagus ? 'makin besar makin bagus' : 'makin kecil makin bagus'}',
@@ -287,7 +296,7 @@ class InputPageState extends State<InputPage> {
                               fontSize: 17, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 2),
                       Text(
-                        '${labelKlasifikasi(latihan.klasifikasi)} · target '
+                        '${labelDaftarKlasifikasi(latihan.daftarKlasifikasi)} · target '
                         '${_level!.label} ${fmtAngka(latihan.target(_level!))} '
                         '${latihan.satuan} · '
                         '${latihan.arah == Arah.makinBesarBagus ? 'makin besar makin bagus' : 'makin kecil makin bagus'}',
@@ -383,7 +392,7 @@ class InputPageState extends State<InputPage> {
             atletId: atlet.id,
             latihanId: latihan.id,
             namaLatihan: latihan.nama,
-            klasifikasi: latihan.klasifikasi,
+            daftarKlasifikasi: [...latihan.daftarKlasifikasi],
             satuan: latihan.satuan,
             arah: latihan.arah,
             agregasi: latihan.agregasi,
@@ -684,7 +693,7 @@ class PengaturanPage extends StatelessWidget {
           Card(
             child: ListTile(
               title: Text(l.nama, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-              subtitle: Text('${l.klasifikasi} · ${l.satuan} · ${l.arah == Arah.makinBesarBagus ? 'makin besar bagus' : 'makin kecil bagus'}\nTarget J ${fmtAngka(l.targetJunior)} · S ${fmtAngka(l.targetSenior)}',
+              subtitle: Text('${l.daftarKlasifikasi.join(', ')} · ${l.satuan} · ${l.arah == Arah.makinBesarBagus ? 'makin besar bagus' : 'makin kecil bagus'}\nTarget J ${fmtAngka(l.targetJunior)} · S ${fmtAngka(l.targetSenior)}',
                   style: const TextStyle(fontSize: 13.5)),
               isThreeLine: true,
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -750,7 +759,9 @@ class PengaturanPage extends StatelessWidget {
     final namaCtrl = TextEditingController(text: latihan?.nama ?? '');
     final targetJCtrl = TextEditingController(text: latihan == null ? '' : fmtAngka(latihan.targetJunior));
     final targetSCtrl = TextEditingController(text: latihan == null ? '' : fmtAngka(latihan.targetSenior));
-    var klasifikasi = latihan?.klasifikasi ?? kDaftarKlasifikasi.first;
+    var daftarKlasifikasi = latihan == null
+        ? <String>[kDaftarKlasifikasi.first]
+        : [...latihan.daftarKlasifikasi];
     var satuan = latihan?.satuan ?? 'reps';
     var arah = latihan?.arah ?? Arah.makinBesarBagus;
     final ok = await showDialog<bool>(
@@ -762,13 +773,48 @@ class PengaturanPage extends StatelessWidget {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               TextField(controller: namaCtrl, decoration: const InputDecoration(labelText: 'Nama latihan')),
               const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                value: klasifikasi,
-                decoration: const InputDecoration(labelText: 'Klasifikasi biomotorik'),
-                items: ([...kDaftarKlasifikasi]..sort())
-                    .map((k) => DropdownMenuItem(value: k, child: Text(labelKlasifikasi(k), style: const TextStyle(fontSize: 13))))
-                    .toList(),
-                onChanged: (v) => setLocal(() => klasifikasi = v!),
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Klasifikasi biomotorik (pilih 1 atau lebih, pertama = utama)',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final k in ([...kDaftarKlasifikasi]..sort()))
+                    FilterChip(
+                      label: Text(labelKlasifikasi(k),
+                          style: const TextStyle(fontSize: 12.5)),
+                      selected: daftarKlasifikasi.contains(k),
+                      showCheckmark: true,
+                      onSelected: (pilih) => setLocal(() {
+                        if (pilih) {
+                          if (!daftarKlasifikasi.contains(k)) {
+                            daftarKlasifikasi.add(k);
+                          }
+                        } else if (daftarKlasifikasi.length > 1) {
+                          daftarKlasifikasi.remove(k);
+                        }
+                      }),
+                    ),
+                ],
+              ),
+              const Divider(height: 18, thickness: 1),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 250),
+                  child: Text(
+                    'Masuk poin boxplot: '
+                    '${(poinBoxDariDaftar(daftarKlasifikasi).toList()..sort()).map((i) => kKomponenBox[i]).join(', ')}'
+                    ' · radar: '
+                    '${(poinRadarDariDaftar(daftarKlasifikasi).toList()..sort()).map((i) => kDimensiRadar[i]).join(', ')}',
+                    key: ValueKey(daftarKlasifikasi.join('|')),
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ),
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
@@ -778,6 +824,7 @@ class PengaturanPage extends StatelessWidget {
                   DropdownMenuItem(value: 'reps', child: Text('reps')),
                   DropdownMenuItem(value: 'detik', child: Text('detik')),
                   DropdownMenuItem(value: 'cm', child: Text('cm')),
+                  DropdownMenuItem(value: 'putaran', child: Text('putaran')),
                 ],
                 onChanged: (v) => setLocal(() => satuan = v!),
               ),
@@ -826,7 +873,7 @@ class PengaturanPage extends StatelessWidget {
     store.simpanLatihan(Latihan(
       id: latihan?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
       nama: namaCtrl.text.trim(),
-      klasifikasi: klasifikasi,
+      daftarKlasifikasi: daftarKlasifikasi,
       satuan: satuan,
       arah: arah,
       agregasi: agregasi,
