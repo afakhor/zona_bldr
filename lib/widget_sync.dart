@@ -31,12 +31,14 @@ Future<void> sinkronWidget(AppStore store) async {
           profil: profil,
           sesiAtlet: store.sesiAtlet(a.id),
           master: store.latihan);
-      // Ukuran bitmap aman RemoteViews: lebar <=720, jauh di bawah 1MB.
+      // SCALE_UP_MAX: sumber resolusi tinggi (skala 2) agar tetap tajam
+      // saat widget ditarik meluas maksimal; Kotlin menskala bitmap
+      // memenuhi area grafik widget aktual tanpa gepeng.
       final boxImg = await _gambarLangsung(
           dir,
           'widget_${a.id}_box.png',
           BoxplotPainter(profil.box),
-          const Size(700, 300),
+          const Size(720, 309),
           tema.latar);
       final radarImg = await _gambarLangsung(
           dir,
@@ -87,7 +89,7 @@ Future<void> sinkronWidget(AppStore store) async {
 Future<String> _gambarLangsung(Directory dir, String nama,
     CustomPainter painter, Size ukuran, Color latar) async {
   final bytes = await gambarGrafikPng(
-      painter: painter, ukuran: ukuran, latar: latar, skala: 1);
+      painter: painter, ukuran: ukuran, latar: latar, skala: 2);
   final file = File('${dir.path}/$nama');
   await file.writeAsBytes(bytes, flush: true);
   return file.path;

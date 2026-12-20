@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.view.View
@@ -13,6 +14,11 @@ import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetProvider
 import org.json.JSONObject
 import java.io.File
+import android.os.Bundle
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /**
  * Widget homescreen dinamis: isi sama persis dashboard/PDF. Empat mode
@@ -38,6 +44,19 @@ class WidgetProvider : HomeWidgetProvider() {
         // home_widget menyimpan data di SharedPreferences "HomeWidgetPreferences".
         val data = context.getSharedPreferences("HomeWidgetPreferences", Context.MODE_PRIVATE)
         onUpdate(context, manager, ids, data)
+    }
+
+    // Border widget ditarik/diubah ukurannya: gambar ulang skala
+    // maksimal seketika mengikuti ukuran baru, tanpa membuka aplikasi.
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        val data = context.getSharedPreferences("HomeWidgetPreferences", Context.MODE_PRIVATE)
+        onUpdate(context, appWidgetManager, intArrayOf(appWidgetId), data)
     }
 
     override fun onUpdate(
@@ -95,7 +114,9 @@ class WidgetProvider : HomeWidgetProvider() {
                         val imgPath = atlet.optString(
                             if (mode == "radar") "radarImg" else "boxImg"
                         )
-                        val bmp = if (imgPath.isNotEmpty()) muatBitmapKecil(imgPath) else null
+                        val bmp = if (imgPath.isNotEmpty()) {
+                            muatBitmapScaleUpMax(context, appWidgetManager, widgetId, imgPath)
+                        } else null
                         if (bmp != null) {
                             views.setImageViewBitmap(R.id.widget_image, bmp)
                             views.setViewVisibility(R.id.widget_image, View.VISIBLE)
@@ -160,32 +181,67 @@ class WidgetProvider : HomeWidgetProvider() {
     }
 
     /**
-     * Muat gambar grafik dengan batas ukuran aman RemoteViews.
-     * Bitmap terlalu besar dibuang sistem launcher (kotak abu kosong),
-     * jadi kecilkan dulu: lebar maks 720px dan total maks ~260 ribu piksel.
+     * SCALE_UP_MAX: skala bitmap memenuhi area grafik widget aktual
+     * sebesar mungkin tanpa gepeng (aspek dijaga, fitCenter). Ukuran
+     * widget dibaca dari AppWidgetManager options; cap piksel mengikuti
+     * luas area dan batas RemoteViews 1,5x layar, bukan cap kecil lama.
      */
-    private fun muatBitmapKecil(path: String): Bitmap? {
+    private fun muatBitmapScaleUpMax(
+        context: Context,
+        manager: AppWidgetManager,
+        widgetId: Int,
+        path: String
+    ): Bitmap? {
         val file = File(path)
         if (!file.exists() || file.length() == 0L) return null
         val batas = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(path, batas)
         if (batas.outWidth <= 0 || batas.outHeight <= 0) return null
+
+        val metrics = context.resources.displayMetrics
+        val density = metrics.density
+        val options = manager.getAppWidgetOptions(widgetId)
+        val minW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+        val maxW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)
+        val minH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+        val maxH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+        val landscape =
+            context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        // Portrait: lebar = minWidth, tinggi = maxHeight. Landscape kebalikannya.
+        val widgetWDp = if (landscape) max(maxW, minW) else minW
+        val widgetHDp = if (landscape) minH else max(maxH, minH)
+        // Area grafik = widget dikurangi padding dan baris header/mode/info/footer.
+        val areaW = max(1, ((widgetWDp - 12) * density).roundToInt())
+        val areaH = max(1, ((widgetHDp - 148) * density).roundToInt())
+
+        // Fit aspek sumber ke area: satu sisi penuh maksimal.
+        val skalaFit = min(areaW.toFloat() / batas.outWidth, areaH.toFloat() / batas.outHeight)
+        var targetW = max(1, (batas.outWidth * skalaFit).roundToInt())
+        var targetH = max(1, (batas.outHeight * skalaFit).roundToInt())
+        // Cap aman RemoteViews: maks 1,2x piksel layar (batas sistem 1,5x).
+        val capPiksel = min(
+            1_600_000L,
+            (metrics.widthPixels.toLong() * metrics.heightPixels * 6 / 5)
+        )
+        if (targetW.toLong() * targetH > capPiksel) {
+            val s = sqrt(capPiksel.toDouble() / (targetW.toLong() * targetH))
+            targetW = max(1, (targetW * s).roundToInt())
+            targetH = max(1, (targetH * s).roundToInt())
+        }
+
+        // Decode dengan sampling secukupnya, jangan di bawah target.
         var sampel = 1
-        while (batas.outWidth / (sampel * 2) >= 360 &&
-            (batas.outWidth / (sampel * 2)).toLong() *
-            (batas.outHeight / (sampel * 2)) > 260_000L
+        while (batas.outWidth / (sampel * 2) >= targetW &&
+            batas.outHeight / (sampel * 2) >= targetH
         ) {
             sampel *= 2
         }
         val opsi = BitmapFactory.Options().apply { inSampleSize = sampel }
         val bmp = BitmapFactory.decodeFile(path, opsi) ?: return null
-        if (bmp.width <= 720 && bmp.width.toLong() * bmp.height <= 280_000L) return bmp
-        val skala = minOf(720f / bmp.width, kotlin.math.sqrt(280_000f / (bmp.width * bmp.height)))
-        val lebarBaru = maxOf(1, (bmp.width * skala).toInt())
-        val tinggiBaru = maxOf(1, (bmp.height * skala).toInt())
-        val kecil = Bitmap.createScaledBitmap(bmp, lebarBaru, tinggiBaru, true)
-        if (kecil !== bmp) bmp.recycle()
-        return kecil
+        if (bmp.width == targetW && bmp.height == targetH) return bmp
+        val skala = Bitmap.createScaledBitmap(bmp, targetW, targetH, true)
+        if (skala !== bmp) bmp.recycle()
+        return skala
     }
 
     private fun broadcast(context: Context, action: String, code: Int): PendingIntent {
