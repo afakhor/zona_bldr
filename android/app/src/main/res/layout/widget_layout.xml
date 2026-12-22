@@ -18,7 +18,7 @@
                 android:layout_width="24dp"
                 android:layout_height="30dp"
                 android:layout_marginLeft="36dp"
-                android:contentDescription="@null"
+                android:contentDescription=""
                 android:scaleType="fitXY"
                 android:src="@drawable/zona_rantai" />
             <TextView
@@ -29,7 +29,7 @@
                 android:layout_width="24dp"
                 android:layout_height="30dp"
                 android:layout_marginRight="36dp"
-                android:contentDescription="@null"
+                android:contentDescription=""
                 android:scaleType="fitXY"
                 android:src="@drawable/zona_rantai" />
         </LinearLayout>
@@ -134,7 +134,7 @@
                 android:layout_width="22dp"
                 android:layout_height="26dp"
                 android:layout_marginLeft="42dp"
-                android:contentDescription="@null"
+                android:contentDescription=""
                 android:scaleType="fitXY"
                 android:src="@drawable/zona_rantai" />
             <TextView
@@ -145,7 +145,7 @@
                 android:layout_width="22dp"
                 android:layout_height="26dp"
                 android:layout_marginRight="42dp"
-                android:contentDescription="@null"
+                android:contentDescription=""
                 android:scaleType="fitXY"
                 android:src="@drawable/zona_rantai" />
         </LinearLayout>
@@ -285,21 +285,21 @@
         android:layout_width="40dp"
         android:layout_height="match_parent"
         android:layout_gravity="left"
-        android:contentDescription="@null"
+        android:contentDescription=""
         android:scaleType="centerCrop"
         android:src="@drawable/zona_sulur_kiri" />
     <ImageView
         android:layout_width="40dp"
         android:layout_height="match_parent"
         android:layout_gravity="right"
-        android:contentDescription="@null"
+        android:contentDescription=""
         android:scaleType="centerCrop"
         android:src="@drawable/zona_sulur_kanan" />
     <ImageView
         android:layout_width="match_parent"
         android:layout_height="56dp"
         android:layout_gravity="bottom"
-        android:contentDescription="@null"
+        android:contentDescription=""
         android:scaleType="centerCrop"
         android:src="@drawable/zona_batu" />
 </FrameLayout>
