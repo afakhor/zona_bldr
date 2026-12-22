@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'cari_murid_page.dart';
 import 'pages.dart';
 import 'pages_input.dart';
 import 'store.dart';
@@ -24,6 +25,7 @@ class ZonaApp extends StatefulWidget {
 class _ZonaAppState extends State<ZonaApp> {
   final store = AppStore();
   final _shellKey = GlobalKey<_ShellState>();
+  final _splashKey = GlobalKey<_SplashSekaliState>();
   static const _channel = MethodChannel('zona_bldr/deeplink');
 
   @override
@@ -52,10 +54,21 @@ class _ZonaAppState extends State<ZonaApp> {
     if (atletId != null && store.atlet.any((a) => a.id == atletId)) {
       store.pilihAtlet(atletId);
     }
-    if (rute == 'input') {
-      _shellKey.currentState?.keTab(2, atletId: atletId);
-    } else if (rute == 'dashboard') {
-      _shellKey.currentState?.keTab(0);
+    // Deep link widget melewati splash agar tujuan langsung terbuka.
+    _splashKey.currentState?.masukSekarang();
+    void terapkan() {
+      if (rute == 'input') {
+        _shellKey.currentState?.keTab(2, atletId: atletId);
+      } else if (rute == 'cari') {
+        _shellKey.currentState?.bukaCariMurid();
+      } else if (rute == 'dashboard') {
+        _shellKey.currentState?.keTab(0);
+      }
+    }
+    if (_shellKey.currentState != null) {
+      terapkan();
+    } else {
+      Timer(const Duration(milliseconds: 150), terapkan);
     }
   }
 
@@ -78,7 +91,7 @@ class _ZonaAppState extends State<ZonaApp> {
       theme: tema.themeData,
       darkTheme: tema.themeData, // dark mode false: gelap pun tetap terang
       themeMode: ThemeMode.light, // light mode always true
-      home: SplashSekali(store: store, shellKey: _shellKey),
+      home: SplashSekali(key: _splashKey, store: store, shellKey: _shellKey),
     );
   }
 }
@@ -115,6 +128,8 @@ class _SplashSekaliState extends State<SplashSekali> {
     _timer?.cancel();
     if (mounted && !_lewat) setState(() => _lewat = true);
   }
+
+  void masukSekarang() => _masuk();
 
   @override
   void dispose() {
@@ -202,6 +217,17 @@ class _ShellState extends State<Shell> {
   void keTab(int i, {String? atletId}) {
     if (atletId != null && i == 2) _inputKey.currentState?.siapkanUntuk(atletId);
     setState(() => _tab = i);
+  }
+
+  // Tap skor di widget: pencarian nama murid auto-complete. Nama
+  // dipilih -> dashboard murid itu; widget ikut lewat sinkronWidget
+  // karena pilihAtlet memicu simpan + onBerubah.
+  Future<void> bukaCariMurid() async {
+    final id = await Navigator.push<String>(
+        context,
+        MaterialPageRoute(
+            builder: (_) => CariMuridPage(store: widget.store)));
+    if (id != null && mounted) setState(() => _tab = 0);
   }
 
   @override

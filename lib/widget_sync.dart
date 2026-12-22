@@ -21,6 +21,7 @@ String _tgl(DateTime t) => '${t.day}/${t.month}/${t.year}';
 
 Future<void> sinkronWidget(AppStore store) async {
   final tema = temaDariId(store.temaId);
+  final peringkatSemua = hitungPeringkatBiometrik(store.atlet, store.sesi);
   final daftar = <Map<String, dynamic>>[];
   String? galat;
   try {
@@ -47,6 +48,9 @@ Future<void> sinkronWidget(AppStore store) async {
           const Size(600, 380),
           tema.latar);
       final terakhir = profil.sesiTerakhir;
+      final peringkat = peringkatSemua[a.id];
+      final skorBio =
+          peringkat?.detail ?? hitungSkorBiometrik(store.sesiAtlet(a.id));
       daftar.add({
         'id': a.id,
         'nama': a.nama,
@@ -61,6 +65,15 @@ Future<void> sinkronWidget(AppStore store) async {
             : '${terakhir.namaLatihan} ${skorSesi(terakhir).round()}% · '
                 '${_tgl(terakhir.tanggal)}',
         'info': isi.pola.ringkasWidget,
+        // Skor biometrik + peringkat dari engine yang sama dengan
+        // dashboard/PDF. Data belum cukup: skor null, tanpa angka.
+        'skor': skorBio.skor?.round(),
+        'nilaiBox': skorBio.nilaiBox?.round(),
+        'nilaiRadar': skorBio.nilaiRadar?.round(),
+        'peringkat': peringkat?.peringkat,
+        'totalMurid': peringkat?.totalMurid,
+        'utama': skorBio.utama,
+        'pendamping': skorBio.pendampingTeks,
       });
     }
   } catch (e) {

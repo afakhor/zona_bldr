@@ -63,6 +63,8 @@ class DashboardPage extends StatelessWidget {
         sesiAtlet: store.sesiAtlet(atlet.id),
         master: store.latihan);
     final terakhir = profil.sesiTerakhir;
+    final peringkat = hitungPeringkatBiometrik(store.atlet, store.sesi)[atlet.id];
+    final skorBio = peringkat?.detail ?? hitungSkorBiometrik(store.sesiAtlet(atlet.id));
     return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
       Row(children: [
         Expanded(
@@ -102,6 +104,52 @@ class DashboardPage extends StatelessWidget {
         ),
       ),
 
+      const SizedBox(height: 12),
+      Card(
+        child: InkWell(
+          onTap: () => _detailSkorBiometrik(context, skorBio, peringkat),
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    const Expanded(
+                      child: Text('Skor Biometrik',
+                          style: TextStyle(
+                              fontSize: 17, fontWeight: FontWeight.w800)),
+                    ),
+                    Text(
+                        skorBio.cukup
+                            ? '${skorBio.skor!.round()}'
+                            : 'Data Belum Cukup',
+                        style: TextStyle(
+                            fontSize: skorBio.cukup ? 34 : 17,
+                            fontWeight: FontWeight.w900,
+                            color: WarnaGrafik.atlet)),
+                  ]),
+                  const SizedBox(height: 8),
+                  if (skorBio.cukup)
+                    Wrap(spacing: 18, runSpacing: 10, children: [
+                      _ringkas('Box', '${skorBio.nilaiBox!.round()}'),
+                      _ringkas('Radar', '${skorBio.nilaiRadar!.round()}'),
+                      _ringkas('Peringkat',
+                          '${peringkat!.peringkat} dari ${peringkat.totalMurid} murid'),
+                    ])
+                  else
+                    Text(
+                        'Box ${skorBio.komponenBoxTerisi}/7 · Radar ${skorBio.dimensiRadarTerisi}/10',
+                        style: const TextStyle(fontSize: 15)),
+                  const SizedBox(height: 10),
+                  Text('Utama: ${skorBio.utama}',
+                      style: const TextStyle(fontSize: 15)),
+                  Text('Pendamping: ${skorBio.pendampingTeks}',
+                      style: const TextStyle(fontSize: 15)),
+                ]),
+          ),
+        ),
+      ),
       const SizedBox(height: 12),
       Card(
         child: Padding(
@@ -286,6 +334,43 @@ class DashboardPage extends StatelessWidget {
           Text(nilai, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
         ],
       );
+
+
+  void _detailSkorBiometrik(BuildContext context, SkorBiometrik skorBio,
+      PeringkatBiometrik? peringkat) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => Padding(
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Skor Biometrik',
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              Text(
+                  skorBio.cukup
+                      ? 'Skor ${skorBio.skor!.round()} · Box ${skorBio.nilaiBox!.round()} · '
+                          'Radar ${skorBio.nilaiRadar!.round()} · '
+                          'Peringkat ${peringkat!.peringkat} dari ${peringkat.totalMurid} murid'
+                      : 'Data Belum Cukup · Box ${skorBio.komponenBoxTerisi}/7 · '
+                          'Radar ${skorBio.dimensiRadarTerisi}/10',
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Text('Utama: ${skorBio.utama}',
+                  style: const TextStyle(fontSize: 15)),
+              Text('Pendamping: ${skorBio.pendampingTeks}',
+                  style: const TextStyle(fontSize: 15)),
+              const SizedBox(height: 12),
+              const Text(kRumusSkorBiometrik,
+                  style: TextStyle(fontSize: 14.5)),
+            ]),
+      ),
+    );
+  }
 
   void _detailKomponen(BuildContext context, int i, ProfilAtlet profil) {
     final daftar = [...profil.sesiPerBox[i]]

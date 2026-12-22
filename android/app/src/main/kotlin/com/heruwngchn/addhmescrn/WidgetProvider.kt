@@ -15,6 +15,7 @@ import es.antonborri.home_widget.HomeWidgetProvider
 import org.json.JSONObject
 import java.io.File
 import android.os.Bundle
+import android.util.TypedValue
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -95,11 +96,35 @@ class WidgetProvider : HomeWidgetProvider() {
         appWidgetIds.forEach { widgetId ->
             val views = RemoteViews(context.packageName, R.layout.widget_layout)
             if (atlet != null) {
-                views.setTextViewText(
-                    R.id.widget_nama,
+                val namaTampil =
                     "${atlet.optString("nama")} · ${atlet.optString("level")}"
+                views.setTextViewText(R.id.widget_nama, namaTampil)
+                // Nama sebaris auto-mengecil: dihitung dari panjang nama
+                // + lebar widget (minSdk 21, autoSize XML butuh API 26),
+                // tanpa ellipsis.
+                views.setTextViewTextSize(
+                    R.id.widget_nama, TypedValue.COMPLEX_UNIT_SP,
+                    ukuranNama(appWidgetManager, widgetId, namaTampil)
                 )
-                views.setTextViewText(R.id.widget_detail, atlet.optString("detail"))
+                val utama = atlet.optString("utama")
+                val pendamping = atlet.optString("pendamping")
+                views.setTextViewText(
+                    R.id.widget_detail,
+                    if (utama.isNotEmpty() && utama != "—")
+                        "Utama $utama · Pendamping $pendamping"
+                    else atlet.optString("detail")
+                )
+                // Skor biometrik + peringkat; data belum cukup tanpa angka.
+                if (atlet.has("skor") && !atlet.isNull("skor")) {
+                    views.setTextViewText(R.id.widget_skor, "${atlet.optInt("skor")}")
+                    views.setTextViewText(
+                        R.id.widget_peringkat,
+                        "Peringkat ${atlet.optInt("peringkat")}/${atlet.optInt("totalMurid")}"
+                    )
+                } else {
+                    views.setTextViewText(R.id.widget_skor, "—")
+                    views.setTextViewText(R.id.widget_peringkat, "Data Belum Cukup")
+                }
                 views.setTextViewText(R.id.widget_info, atlet.optString("info"))
                 when (mode) {
                     "review", "pola" -> {
@@ -135,6 +160,8 @@ class WidgetProvider : HomeWidgetProvider() {
             } else {
                 views.setTextViewText(R.id.widget_nama, "Zona Beladiri")
                 views.setTextViewText(R.id.widget_detail, "Buka aplikasi untuk mulai")
+                views.setTextViewText(R.id.widget_skor, "—")
+                views.setTextViewText(R.id.widget_peringkat, "")
                 views.setTextViewText(R.id.widget_info, "")
                 views.setViewVisibility(R.id.widget_image, View.GONE)
                 views.setViewVisibility(R.id.widget_teks, View.GONE)
@@ -153,14 +180,20 @@ class WidgetProvider : HomeWidgetProvider() {
             )
             for ((m, id) in modeIds) {
                 val aktif = m == mode || (mode !in modeIds && m == "box")
-                views.setInt(id, "setBackgroundColor", if (aktif) 0xFF0F766E.toInt() else 0x00000000)
-                views.setTextColor(id, if (aktif) 0xFFFFFFFF.toInt() else 0xFF0F766E.toInt())
+                views.setInt(id, "setBackgroundColor", if (aktif) 0xFF5D3718.toInt() else 0x00000000)
+                views.setTextColor(id, if (aktif) 0xFFFFF3D6.toInt() else 0xFF5D3718.toInt())
             }
             views.setTextViewText(R.id.widget_update, if (update.isEmpty()) "" else "update $update")
 
             views.setOnClickPendingIntent(
                 R.id.widget_logo,
                 bukaApp(context, "dashboard", atlet?.optString("id"), 6)
+            )
+            // Tap skor: pencarian nama murid auto-complete di aplikasi;
+            // nama dipilih -> widget mengikuti murid itu.
+            views.setOnClickPendingIntent(
+                R.id.widget_skor_box,
+                bukaApp(context, "cari", atlet?.optString("id"), 10)
             )
             views.setOnClickPendingIntent(R.id.widget_prev, broadcast(context, ACTION_PREV, 1))
             views.setOnClickPendingIntent(R.id.widget_next, broadcast(context, ACTION_NEXT, 2))
@@ -178,6 +211,20 @@ class WidgetProvider : HomeWidgetProvider() {
             )
             appWidgetManager.updateAppWidget(widgetId, views)
         }
+    }
+
+    /** Ukuran huruf nama agar sebaris utuh di lebar widget aktual. */
+    private fun ukuranNama(
+        manager: AppWidgetManager, widgetId: Int, nama: String
+    ): Float {
+        val options = manager.getAppWidgetOptions(widgetId)
+        val minW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 320)
+        val maxW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 320)
+        val lebarDp = max(minW, 1).coerceAtMost(max(maxW, minW))
+        // Ruang nama = lebar widget - logo, prev/next, kotak skor, padding.
+        val ruang = max(60f, lebarDp - 238f)
+        val perHuruf = max(1, nama.length) * 0.60f
+        return (ruang / perHuruf).coerceIn(9f, 17f)
     }
 
     /**
@@ -211,8 +258,8 @@ class WidgetProvider : HomeWidgetProvider() {
         val widgetWDp = if (landscape) max(maxW, minW) else minW
         val widgetHDp = if (landscape) minH else max(maxH, minH)
         // Area grafik = widget dikurangi padding dan baris header/mode/info/footer.
-        val areaW = max(1, ((widgetWDp - 12) * density).roundToInt())
-        val areaH = max(1, ((widgetHDp - 148) * density).roundToInt())
+        val areaW = max(1, ((widgetWDp - 76) * density).roundToInt())
+        val areaH = max(1, ((widgetHDp - 262) * density).roundToInt())
 
         // Fit aspek sumber ke area: satu sisi penuh maksimal.
         val skalaFit = min(areaW.toFloat() / batas.outWidth, areaH.toFloat() / batas.outHeight)

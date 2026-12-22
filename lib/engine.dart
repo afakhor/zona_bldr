@@ -147,6 +147,180 @@ double? radarBerbobot(List<double> skorUrutWaktu) {
   return total / bobotTotal;
 }
 
+
+// ===== Skor Biometrik & Peringkat =====
+// Rumus disepakati Wingchun 2026-12-22:
+// Skor Biometrik = (Nilai Boxplot + Nilai Radar) / 2.
+// Nilai Boxplot = rata-rata median komponen boxplot yang ada datanya.
+// Nilai Radar = rata-rata dimensi radar yang ada datanya; tiap dimensi
+// dari 5 sesi terakhir berbobot waktu 1..5 (terbaru terberat).
+// Klasifikasi utama (pertama) bobot 1,0, pendamping bobot 0,5; poin yang
+// kena utama+pendamping sekaligus memakai bobot terbesar, sekali saja.
+// Tiap skor sesi dibatasi maks 100 untuk skor gabungan (grafik tetap
+// 0-120). Skor tampil hanya bila >=4/7 komponen boxplot dan >=5/10
+// dimensi radar terisi; di bawah itu Data Belum Cukup, tanpa angka.
+const String kRumusSkorBiometrik =
+    'Skor Biometrik = (Nilai Boxplot + Nilai Radar) / 2. '
+    'Nilai Boxplot adalah rata-rata median komponen boxplot yang ada '
+    'datanya. Nilai Radar adalah rata-rata dimensi radar yang ada '
+    'datanya, tiap dimensi dari 5 sesi terakhir berbobot 1 sampai 5 '
+    '(terbaru terberat). Klasifikasi utama berbobot 1,0 dan pendamping '
+    '0,5. Tiap komponen dibatasi maksimal 100. Skor tampil bila minimal '
+    '4 dari 7 komponen boxplot dan 5 dari 10 dimensi radar terisi. '
+    'Peringkat dihitung di antara murid yang datanya cukup, skor '
+    'tertinggi peringkat 1; skor persen target level masing-masing '
+    'sehingga sebanding antarlevel.';
+
+class SkorBiometrik {
+  final double? nilaiBox; // null bila belum ada komponen terisi
+  final double? nilaiRadar; // null bila belum ada dimensi terisi
+  final double? skor; // null bila data belum cukup
+  final List<double?> medianBox; // 7 komponen, null = belum ada data
+  final List<double?> nilaiDimensiRadar; // 10 dimensi, null = kosong
+  final int komponenBoxTerisi;
+  final int dimensiRadarTerisi;
+  final String utama; // klasifikasi utama latihan sesi terakhir
+  final List<String> pendamping; // klasifikasi pendamping sesi terakhir
+  const SkorBiometrik({
+    required this.nilaiBox,
+    required this.nilaiRadar,
+    required this.skor,
+    required this.medianBox,
+    required this.nilaiDimensiRadar,
+    required this.komponenBoxTerisi,
+    required this.dimensiRadarTerisi,
+    required this.utama,
+    required this.pendamping,
+  });
+  bool get cukup => skor != null;
+  String get pendampingTeks =>
+      pendamping.isEmpty ? '—' : pendamping.join(', ');
+}
+
+class PeringkatBiometrik {
+  final String atletId;
+  final SkorBiometrik detail;
+  final int peringkat; // 1 = tertinggi, seri = peringkat sama
+  final int totalMurid; // murid yang datanya cukup
+  const PeringkatBiometrik({
+    required this.atletId,
+    required this.detail,
+    required this.peringkat,
+    required this.totalMurid,
+  });
+  double get skor => detail.skor!;
+}
+
+/// Bobot klasifikasi per poin grafik satu sesi: utama 1,0, pendamping
+/// 0,5. Poin yang kena lebih dari sekali memakai bobot terbesar.
+Map<int, double> _bobotPoin(Sesi s, int indeksPeta) {
+  final hasil = <int, double>{};
+  for (var i = 0; i < s.daftarKlasifikasi.length; i++) {
+    final poin = petaKlasifikasi(s.daftarKlasifikasi[i])[indeksPeta];
+    final bobot = i == 0 ? 1.0 : 0.5;
+    if (bobot > (hasil[poin] ?? 0)) hasil[poin] = bobot;
+  }
+  return hasil;
+}
+
+/// Median berbobot: nilai terkecil yang bobot kumulatifnya mencapai
+/// separuh total bobot. Nilai dibatasi maks 100 oleh pemanggil.
+double? _medianBerbobot(List<List<double>> nilaiBobot) {
+  if (nilaiBobot.isEmpty) return null;
+  final t = [...nilaiBobot]..sort((a, b) => a[0].compareTo(b[0]));
+  final totalBobot = t.fold<double>(0, (a, e) => a + e[1]);
+  var kumulatif = 0.0;
+  for (final e in t) {
+    kumulatif += e[1];
+    if (kumulatif >= totalBobot / 2) return e[0];
+  }
+  return t.last[0];
+}
+
+double _cap100(double v) => v > 100 ? 100 : v;
+
+/// Skor biometrik satu murid dari sesi mentahnya sendiri.
+SkorBiometrik hitungSkorBiometrik(List<Sesi> sesiAtlet) {
+  final sesi = _urut(sesiAtlet);
+  final perBox = List.generate(7, (_) => <List<double>>[]);
+  final perRadar = List.generate(10, (_) => <List<double>>[]);
+  for (final s in sesi) {
+    final nilai = _cap100(skorSesi(s));
+    _bobotPoin(s, 0).forEach((poin, bobot) {
+      perBox[poin].add([nilai, bobot]);
+    });
+    _bobotPoin(s, 1).forEach((poin, bobot) {
+      perRadar[poin].add([nilai, bobot]);
+    });
+  }
+  final medianBox =
+      List<double?>.generate(7, (i) => _medianBerbobot(perBox[i]));
+  final nilaiDimensi = List<double?>.generate(10, (i) {
+    final semua = perRadar[i];
+    if (semua.isEmpty) return null;
+    final ambil =
+        semua.length <= 5 ? semua : semua.sublist(semua.length - 5);
+    var total = 0.0, bobotTotal = 0.0;
+    for (var j = 0; j < ambil.length; j++) {
+      // Bobot waktu 1..5 (terbaru terberat) x bobot klasifikasi.
+      final bobot = (j + 1) * ambil[j][1];
+      total += ambil[j][0] * bobot;
+      bobotTotal += bobot;
+    }
+    return total / bobotTotal;
+  });
+  final boxTerisi = medianBox.whereType<double>().toList();
+  final radarTerisi = nilaiDimensi.whereType<double>().toList();
+  final nilaiBox = boxTerisi.isEmpty
+      ? null
+      : boxTerisi.reduce((a, b) => a + b) / boxTerisi.length;
+  final nilaiRadar = radarTerisi.isEmpty
+      ? null
+      : radarTerisi.reduce((a, b) => a + b) / radarTerisi.length;
+  final cukup = boxTerisi.length >= 4 && radarTerisi.length >= 5;
+  final terakhir = sesi.isEmpty ? null : sesi.last;
+  return SkorBiometrik(
+    nilaiBox: nilaiBox,
+    nilaiRadar: nilaiRadar,
+    skor: cukup ? (nilaiBox! + nilaiRadar!) / 2 : null,
+    medianBox: medianBox,
+    nilaiDimensiRadar: nilaiDimensi,
+    komponenBoxTerisi: boxTerisi.length,
+    dimensiRadarTerisi: radarTerisi.length,
+    utama: terakhir == null || terakhir.daftarKlasifikasi.isEmpty
+        ? '—'
+        : terakhir.daftarKlasifikasi.first,
+    pendamping: terakhir == null || terakhir.daftarKlasifikasi.length < 2
+        ? const []
+        : terakhir.daftarKlasifikasi.sublist(1),
+  );
+}
+
+/// Peringkat semua murid yang skor biometriknya cukup data.
+/// Skor tertinggi peringkat 1; skor sama peringkat sama (competition
+/// ranking). Murid data belum cukup tidak masuk hasil.
+Map<String, PeringkatBiometrik> hitungPeringkatBiometrik(
+    List<Atlet> daftarAtlet, List<Sesi> semuaSesi) {
+  final detail = <String, SkorBiometrik>{};
+  for (final a in daftarAtlet) {
+    final d =
+        hitungSkorBiometrik(semuaSesi.where((s) => s.atletId == a.id).toList());
+    if (d.cukup) detail[a.id] = d;
+  }
+  final hasil = <String, PeringkatBiometrik>{};
+  for (final e in detail.entries) {
+    final lebihTinggi =
+        detail.values.where((d) => d.skor! > e.value.skor! + 1e-9).length;
+    hasil[e.key] = PeringkatBiometrik(
+      atletId: e.key,
+      detail: e.value,
+      peringkat: lebihTinggi + 1,
+      totalMurid: detail.length,
+    );
+  }
+  return hasil;
+}
+
 class ProfilAtlet {
   final List<BoxStat> box; // 7 komponen
   final List<double?> radar; // 10 dimensi, null = belum ada data

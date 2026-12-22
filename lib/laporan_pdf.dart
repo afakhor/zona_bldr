@@ -48,6 +48,9 @@ Future<File> buatPdfLaporan({
   final isi = buatIsiAtlet(
       profil: profil, sesiAtlet: daftar, master: store.latihan);
   final review = isi.review;
+  final peringkat =
+      hitungPeringkatBiometrik(store.atlet, store.sesi)[atlet.id];
+  final skorBio = peringkat?.detail ?? hitungSkorBiometrik(daftar);
   final pola = isi.pola;
 
   final logoBytes =
@@ -113,6 +116,52 @@ Future<File> buatPdfLaporan({
           'target level, skala 0-120% (100 = target tercapai).',
           style: const pw.TextStyle(fontSize: 11.5),
         ),
+
+        _judulBagian('Skor Biometrik & Peringkat'),
+        if (skorBio.cukup) ...[
+          pw.Text(
+            'Skor Biometrik ${skorBio.skor!.round()} · '
+            'Box ${skorBio.nilaiBox!.round()} · '
+            'Radar ${skorBio.nilaiRadar!.round()} · '
+            'Peringkat ${peringkat!.peringkat} dari '
+            '${peringkat.totalMurid} murid',
+            style: pw.TextStyle(
+                fontSize: 14, fontWeight: pw.FontWeight.bold),
+          ),
+        ] else
+          pw.Text(
+            'Skor Biometrik: Data Belum Cukup '
+            '(Box ${skorBio.komponenBoxTerisi}/7 · '
+            'Radar ${skorBio.dimensiRadarTerisi}/10)',
+            style: pw.TextStyle(
+                fontSize: 14, fontWeight: pw.FontWeight.bold),
+          ),
+        pw.SizedBox(height: 4),
+        pw.Text('Utama: ${skorBio.utama}',
+            style: const pw.TextStyle(fontSize: 11.5)),
+        pw.Text('Pendamping: ${skorBio.pendampingTeks}',
+            style: const pw.TextStyle(fontSize: 11.5)),
+        pw.SizedBox(height: 4),
+        pw.Text(
+          'Median boxplot: ${[
+            for (var i = 0; i < kKomponenBox.length; i++)
+              if (skorBio.medianBox[i] != null)
+                '${kKomponenBox[i]} ${skorBio.medianBox[i]!.round()}'
+          ].join(' · ')}',
+          style: const pw.TextStyle(fontSize: 10.5, color: PdfColors.grey700),
+        ),
+        pw.Text(
+          'Nilai radar: ${[
+            for (var i = 0; i < kDimensiRadar.length; i++)
+              if (skorBio.nilaiDimensiRadar[i] != null)
+                '${kDimensiRadar[i]} ${skorBio.nilaiDimensiRadar[i]!.round()}'
+          ].join(' · ')}',
+          style: const pw.TextStyle(fontSize: 10.5, color: PdfColors.grey700),
+        ),
+        pw.SizedBox(height: 4),
+        pw.Text(kRumusSkorBiometrik,
+            style: const pw.TextStyle(
+                fontSize: 10.5, color: PdfColors.grey700)),
 
         // Urutan sama persis dashboard/widget: Review, Boxplot,
         // Radar, Pola boxplot, Pola radar (lib/isi_atlet.dart).
