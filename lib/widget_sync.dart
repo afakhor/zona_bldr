@@ -39,13 +39,13 @@ Future<void> sinkronWidget(AppStore store) async {
           dir,
           'widget_${a.id}_box.png',
           BoxplotPainter(profil.box),
-          const Size(720, 309),
+          const Size(380, 300),
           tema.latar);
       final radarImg = await _gambarLangsung(
           dir,
           'widget_${a.id}_radar.png',
           RadarPainter(profil.radar, profil.radarTimLain),
-          const Size(600, 380),
+          const Size(380, 320),
           tema.latar);
       final terakhir = profil.sesiTerakhir;
       final peringkat = peringkatSemua[a.id];
@@ -102,7 +102,7 @@ Future<void> sinkronWidget(AppStore store) async {
 Future<String> _gambarLangsung(Directory dir, String nama,
     CustomPainter painter, Size ukuran, Color latar) async {
   final bytes = await gambarGrafikPng(
-      painter: painter, ukuran: ukuran, latar: latar, skala: 2);
+      painter: painter, ukuran: ukuran, latar: latar, skala: 3);
   final file = File('${dir.path}/$nama');
   await file.writeAsBytes(bytes, flush: true);
   return file.path;

@@ -264,8 +264,8 @@ class WidgetProvider : HomeWidgetProvider() {
         val widgetWDp = if (landscape) max(maxW, minW) else minW
         val widgetHDp = if (landscape) minH else max(maxH, minH)
         // Area grafik = widget dikurangi padding dan baris header/mode/info/footer.
-        val areaW = max(1, ((widgetWDp - 76) * density).roundToInt())
-        val areaH = max(1, ((widgetHDp - 262) * density).roundToInt())
+        val areaW = max(1, ((widgetWDp - 52) * density).roundToInt())
+        val areaH = max(1, ((widgetHDp - 205) * density).roundToInt())
 
         // Fit aspek sumber ke area: satu sisi penuh maksimal.
         val skalaFit = min(areaW.toFloat() / batas.outWidth, areaH.toFloat() / batas.outHeight)
