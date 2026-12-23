@@ -8,16 +8,16 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:paddingLeft="18dp"
-        android:paddingRight="18dp">
+        android:paddingLeft="20dp"
+        android:paddingRight="20dp">
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="30dp"
+            android:layout_height="24dp"
             android:orientation="horizontal">
             <ImageView
-                android:layout_width="24dp"
-                android:layout_height="30dp"
-                android:layout_marginLeft="36dp"
+                android:layout_width="28dp"
+                android:layout_height="24dp"
+                android:layout_marginLeft="26dp"
                 android:contentDescription=""
                 android:scaleType="fitXY"
                 android:src="@drawable/zona_rantai" />
@@ -26,9 +26,9 @@
                 android:layout_height="match_parent"
                 android:layout_weight="1" />
             <ImageView
-                android:layout_width="24dp"
-                android:layout_height="30dp"
-                android:layout_marginRight="36dp"
+                android:layout_width="28dp"
+                android:layout_height="24dp"
+                android:layout_marginRight="26dp"
                 android:contentDescription=""
                 android:scaleType="fitXY"
                 android:src="@drawable/zona_rantai" />
@@ -40,14 +40,14 @@
             android:background="@drawable/zona_papan_atas"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingLeft="12dp"
-            android:paddingTop="8dp"
+            android:paddingLeft="10dp"
+            android:paddingTop="7dp"
             android:paddingRight="10dp"
-            android:paddingBottom="8dp">
+            android:paddingBottom="7dp">
             <ImageView
                 android:id="@+id/widget_logo"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
                 android:contentDescription="BABE CLUB"
                 android:scaleType="fitCenter"
                 android:src="@mipmap/ic_launcher" />
@@ -81,30 +81,40 @@
             </LinearLayout>
             <LinearLayout
                 android:id="@+id/widget_skor_box"
-                android:layout_width="74dp"
-                android:layout_height="54dp"
+                android:layout_width="84dp"
+                android:layout_height="62dp"
+                android:paddingLeft="4dp"
+                android:paddingTop="4dp"
+                android:paddingRight="4dp"
+                android:paddingBottom="4dp"
                 android:background="@drawable/zona_kotak_skor"
                 android:gravity="center"
                 android:orientation="vertical">
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
                     android:text="BIOMETRIK"
                     android:textColor="#E8C87A"
-                    android:textSize="8sp"
+                    android:textSize="9sp"
                     android:textStyle="bold" />
                 <TextView
                     android:id="@+id/widget_skor"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
                     android:text="—"
                     android:textColor="#FFF8E7"
-                    android:textSize="24sp"
+                    android:textSize="22sp"
                     android:textStyle="bold" />
                 <TextView
                     android:id="@+id/widget_peringkat"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
                     android:text=""
                     android:textColor="#F3D9A8"
                     android:textSize="9sp" />
@@ -112,12 +122,12 @@
         </LinearLayout>
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="26dp"
+            android:layout_height="20dp"
             android:orientation="horizontal">
             <ImageView
-                android:layout_width="22dp"
-                android:layout_height="26dp"
-                android:layout_marginLeft="42dp"
+                android:layout_width="28dp"
+                android:layout_height="20dp"
+                android:layout_marginLeft="26dp"
                 android:contentDescription=""
                 android:scaleType="fitXY"
                 android:src="@drawable/zona_rantai" />
@@ -126,9 +136,9 @@
                 android:layout_height="match_parent"
                 android:layout_weight="1" />
             <ImageView
-                android:layout_width="22dp"
-                android:layout_height="26dp"
-                android:layout_marginRight="42dp"
+                android:layout_width="28dp"
+                android:layout_height="20dp"
+                android:layout_marginRight="26dp"
                 android:contentDescription=""
                 android:scaleType="fitXY"
                 android:src="@drawable/zona_rantai" />
@@ -142,7 +152,7 @@
             android:paddingLeft="6dp"
             android:paddingTop="6dp"
             android:paddingRight="6dp"
-            android:paddingBottom="34dp">
+            android:paddingBottom="46dp">
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -152,7 +162,8 @@
                     android:id="@+id/widget_mode_box"
                     android:layout_width="0dp"
                     android:layout_height="30dp"
-                    android:layout_marginRight="4dp"
+                    android:layout_marginLeft="2dp"
+                    android:layout_marginRight="2dp"
                     android:layout_weight="1"
                     android:gravity="center"
                     android:text="Boxplot"
@@ -163,7 +174,8 @@
                     android:id="@+id/widget_mode_radar"
                     android:layout_width="0dp"
                     android:layout_height="30dp"
-                    android:layout_marginRight="4dp"
+                    android:layout_marginLeft="2dp"
+                    android:layout_marginRight="2dp"
                     android:layout_weight="1"
                     android:gravity="center"
                     android:text="Radar"
@@ -174,7 +186,8 @@
                     android:id="@+id/widget_mode_review"
                     android:layout_width="0dp"
                     android:layout_height="30dp"
-                    android:layout_marginRight="4dp"
+                    android:layout_marginLeft="2dp"
+                    android:layout_marginRight="2dp"
                     android:layout_weight="1"
                     android:gravity="center"
                     android:text="Review"
@@ -185,6 +198,8 @@
                     android:id="@+id/widget_mode_pola"
                     android:layout_width="0dp"
                     android:layout_height="30dp"
+                    android:layout_marginLeft="2dp"
+                    android:layout_marginRight="2dp"
                     android:layout_weight="1"
                     android:gravity="center"
                     android:text="Pola"
@@ -197,8 +212,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"
-                android:background="@drawable/zona_panel_krem"
-                android:padding="2dp">
+                android:background="@drawable/zona_panel_krem">
                 <ImageView
                     android:id="@+id/widget_image"
                     android:layout_width="match_parent"
@@ -239,7 +253,7 @@
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingTop="3dp">
+                android:paddingTop="4dp">
                 <TextView
                     android:id="@+id/widget_update"
                     android:layout_width="0dp"
@@ -250,26 +264,27 @@
                     android:textSize="11sp" />
                 <TextView
                     android:id="@+id/widget_add"
-                    android:layout_width="20dp"
-                    android:layout_height="30dp"
+                    android:layout_width="28dp"
+                    android:layout_height="24dp"
                     android:background="@drawable/zona_tombol_mode"
                     android:gravity="center"
+                    android:includeFontPadding="false"
                     android:text="+"
                     android:textColor="#2F6B26"
-                    android:textSize="16sp"
+                    android:textSize="15sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
     <ImageView
-        android:layout_width="20dp"
+        android:layout_width="22dp"
         android:layout_height="match_parent"
         android:layout_gravity="left"
         android:contentDescription=""
         android:scaleType="centerCrop"
         android:src="@drawable/zona_sulur_kiri" />
     <ImageView
-        android:layout_width="20dp"
+        android:layout_width="22dp"
         android:layout_height="match_parent"
         android:layout_gravity="right"
         android:contentDescription=""
@@ -277,7 +292,7 @@
         android:src="@drawable/zona_sulur_kanan" />
     <ImageView
         android:layout_width="match_parent"
-        android:layout_height="54dp"
+        android:layout_height="68dp"
         android:layout_gravity="bottom"
         android:contentDescription=""
         android:scaleType="fitXY"

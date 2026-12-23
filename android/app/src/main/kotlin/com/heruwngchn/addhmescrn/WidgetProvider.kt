@@ -228,7 +228,7 @@ class WidgetProvider : HomeWidgetProvider() {
         val maxW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 320)
         val lebarDp = max(minW, 1).coerceAtMost(max(maxW, minW))
         // Ruang nama = lebar widget - logo, prev/next, kotak skor, padding.
-        val ruang = max(60f, lebarDp - 226f)
+        val ruang = max(60f, lebarDp - 220f)
         val perHuruf = max(1, nama.length) * 0.60f
         return (ruang / perHuruf).coerceIn(9f, 17f)
     }
