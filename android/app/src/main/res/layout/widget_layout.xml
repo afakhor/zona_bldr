@@ -8,8 +8,8 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:paddingLeft="16dp"
-        android:paddingRight="16dp">
+        android:paddingLeft="34dp"
+        android:paddingRight="34dp">
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="30dp"
@@ -40,9 +40,9 @@
             android:background="@drawable/zona_papan_atas"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingLeft="14dp"
+            android:paddingLeft="12dp"
             android:paddingTop="8dp"
-            android:paddingRight="12dp"
+            android:paddingRight="10dp"
             android:paddingBottom="8dp">
             <ImageView
                 android:id="@+id/widget_logo"
@@ -51,20 +51,22 @@
                 android:contentDescription="BABE CLUB"
                 android:scaleType="fitCenter"
                 android:src="@mipmap/ic_launcher" />
-            <TextView
-                android:id="@+id/widget_prev"
-                android:layout_width="30dp"
-                android:layout_height="48dp"
-                android:gravity="center"
-                android:text="‹"
-                android:textColor="#FFF3D6"
-                android:textSize="28sp"
-                android:textStyle="bold" />
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginLeft="8dp"
+                android:layout_marginRight="8dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
+                <TextView
+                    android:id="@+id/widget_detail"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="Nama Murid:"
+                    android:textColor="#F3D9A8"
+                    android:textSize="11sp" />
                 <TextView
                     android:id="@+id/widget_nama"
                     android:layout_width="match_parent"
@@ -76,28 +78,10 @@
                     android:textColor="#FFF8E7"
                     android:textSize="17sp"
                     android:textStyle="bold" />
-                <TextView
-                    android:id="@+id/widget_detail"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:maxLines="1"
-                    android:text="Buka aplikasi untuk mulai"
-                    android:textColor="#F3D9A8"
-                    android:textSize="11sp" />
             </LinearLayout>
-            <TextView
-                android:id="@+id/widget_next"
-                android:layout_width="30dp"
-                android:layout_height="48dp"
-                android:gravity="center"
-                android:text="›"
-                android:textColor="#FFF3D6"
-                android:textSize="28sp"
-                android:textStyle="bold" />
             <LinearLayout
                 android:id="@+id/widget_skor_box"
-                android:layout_width="66dp"
+                android:layout_width="80dp"
                 android:layout_height="60dp"
                 android:background="@drawable/zona_kotak_skor"
                 android:gravity="center"
@@ -152,14 +136,13 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_marginBottom="28dp"
             android:layout_weight="1"
             android:background="@drawable/zona_papan_bawah"
             android:orientation="vertical"
-            android:paddingLeft="16dp"
+            android:paddingLeft="14dp"
             android:paddingTop="12dp"
-            android:paddingRight="16dp"
-            android:paddingBottom="34dp">
+            android:paddingRight="14dp"
+            android:paddingBottom="48dp">
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -171,7 +154,6 @@
                     android:layout_height="34dp"
                     android:layout_marginRight="4dp"
                     android:layout_weight="1"
-                    android:background="@drawable/zona_tombol_mode"
                     android:gravity="center"
                     android:text="Boxplot"
                     android:textColor="#5D3718"
@@ -183,7 +165,6 @@
                     android:layout_height="34dp"
                     android:layout_marginRight="4dp"
                     android:layout_weight="1"
-                    android:background="@drawable/zona_tombol_mode"
                     android:gravity="center"
                     android:text="Radar"
                     android:textColor="#5D3718"
@@ -195,7 +176,6 @@
                     android:layout_height="34dp"
                     android:layout_marginRight="4dp"
                     android:layout_weight="1"
-                    android:background="@drawable/zona_tombol_mode"
                     android:gravity="center"
                     android:text="Review"
                     android:textColor="#5D3718"
@@ -206,7 +186,6 @@
                     android:layout_width="0dp"
                     android:layout_height="34dp"
                     android:layout_weight="1"
-                    android:background="@drawable/zona_tombol_mode"
                     android:gravity="center"
                     android:text="Pola"
                     android:textColor="#5D3718"
@@ -227,20 +206,21 @@
                     android:contentDescription="Grafik murid"
                     android:scaleType="fitCenter"
                     android:visibility="gone" />
-                <TextView
-                    android:id="@+id/widget_teks"
+                <ListView
+                    android:id="@+id/widget_list"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:padding="6dp"
-                    android:textColor="#3A2410"
-                    android:textSize="12sp"
+                    android:divider="#D9B87A"
+                    android:dividerHeight="1dp"
                     android:visibility="gone" />
                 <TextView
                     android:id="@+id/widget_placeholder"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
                     android:gravity="center"
+                    android:paddingLeft="12dp"
+                    android:paddingRight="12dp"
                     android:text="Belum ada data — tap + untuk input sesi"
                     android:textColor="#6B4A26"
                     android:textSize="13sp" />
@@ -282,14 +262,14 @@
         </LinearLayout>
     </LinearLayout>
     <ImageView
-        android:layout_width="40dp"
+        android:layout_width="36dp"
         android:layout_height="match_parent"
         android:layout_gravity="left"
         android:contentDescription=""
         android:scaleType="centerCrop"
         android:src="@drawable/zona_sulur_kiri" />
     <ImageView
-        android:layout_width="40dp"
+        android:layout_width="36dp"
         android:layout_height="match_parent"
         android:layout_gravity="right"
         android:contentDescription=""
@@ -297,9 +277,9 @@
         android:src="@drawable/zona_sulur_kanan" />
     <ImageView
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="88dp"
         android:layout_gravity="bottom"
         android:contentDescription=""
-        android:scaleType="centerCrop"
+        android:scaleType="fitXY"
         android:src="@drawable/zona_batu" />
 </FrameLayout>

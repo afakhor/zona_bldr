@@ -38,6 +38,13 @@ class WidgetProvider : HomeWidgetProvider() {
             ACTION_MODE_RADAR -> prefs.edit().putString("mode", "radar").apply()
             ACTION_MODE_REVIEW -> prefs.edit().putString("mode", "review").apply()
             ACTION_MODE_POLA -> prefs.edit().putString("mode", "pola").apply()
+            ACTION_SKOR -> prefs.edit()
+                .putBoolean("indexOpen", !prefs.getBoolean("indexOpen", false)).apply()
+            ACTION_PILIH -> {
+                val id = intent.getStringExtra("atletId") ?: return
+                prefs.edit().putString("pilihId", id).putInt("geser", 0)
+                    .putBoolean("indexOpen", false).apply()
+            }
             else -> return
         }
         val manager = AppWidgetManager.getInstance(context)
@@ -68,6 +75,7 @@ class WidgetProvider : HomeWidgetProvider() {
     ) {
         val state = context.getSharedPreferences("zona_widget_state", Context.MODE_PRIVATE)
         val mode = state.getString("mode", "box") ?: "box"
+        val indexOpen = state.getBoolean("indexOpen", false)
         val geser = state.getInt("geser", 0)
         val snapshotText = widgetData.getString("snapshot", null)
 
@@ -82,7 +90,8 @@ class WidgetProvider : HomeWidgetProvider() {
                 val daftar = snap.optJSONArray("atlet")
                 if (daftar != null && daftar.length() > 0) {
                     var idx = 0
-                    val terpilih = snap.optString("terpilihId", "")
+                    val terpilih = state.getString("pilihId", null)
+                        ?: snap.optString("terpilihId", "")
                     for (i in 0 until daftar.length()) {
                         if (daftar.getJSONObject(i).optString("id") == terpilih) idx = i
                     }
@@ -96,8 +105,7 @@ class WidgetProvider : HomeWidgetProvider() {
         appWidgetIds.forEach { widgetId ->
             val views = RemoteViews(context.packageName, R.layout.widget_layout)
             if (atlet != null) {
-                val namaTampil =
-                    "${atlet.optString("nama")} · ${atlet.optString("level")}"
+                val namaTampil = atlet.optString("nama")
                 views.setTextViewText(R.id.widget_nama, namaTampil)
                 // Nama sebaris auto-mengecil: dihitung dari panjang nama
                 // + lebar widget (minSdk 21, autoSize XML butuh API 26),
@@ -106,14 +114,7 @@ class WidgetProvider : HomeWidgetProvider() {
                     R.id.widget_nama, TypedValue.COMPLEX_UNIT_SP,
                     ukuranNama(appWidgetManager, widgetId, namaTampil)
                 )
-                val utama = atlet.optString("utama")
-                val pendamping = atlet.optString("pendamping")
-                views.setTextViewText(
-                    R.id.widget_detail,
-                    if (utama.isNotEmpty() && utama != "—")
-                        "Utama $utama · Pendamping $pendamping"
-                    else atlet.optString("detail")
-                )
+                views.setTextViewText(R.id.widget_detail, "Nama Murid:")
                 // Skor biometrik + peringkat; data belum cukup tanpa angka.
                 if (atlet.has("skor") && !atlet.isNull("skor")) {
                     views.setTextViewText(R.id.widget_skor, "${atlet.optInt("skor")}")
@@ -126,16 +127,23 @@ class WidgetProvider : HomeWidgetProvider() {
                     views.setTextViewText(R.id.widget_peringkat, "Data Belum Cukup")
                 }
                 views.setTextViewText(R.id.widget_info, atlet.optString("info"))
-                when (mode) {
-                    "review", "pola" -> {
-                        val teks = atlet.optString(mode)
-                        views.setTextViewText(R.id.widget_teks, teks)
-                        views.setViewVisibility(R.id.widget_teks, View.VISIBLE)
+                when {
+                    indexOpen -> {
+                        pasangList(context, views, widgetId, "index",
+                            atlet.optString("id"), mode)
+                        views.setViewVisibility(R.id.widget_list, View.VISIBLE)
+                        views.setViewVisibility(R.id.widget_image, View.GONE)
+                        views.setViewVisibility(R.id.widget_placeholder, View.GONE)
+                    }
+                    mode == "review" || mode == "pola" -> {
+                        pasangList(context, views, widgetId, "teks",
+                            atlet.optString("id"), mode)
+                        views.setViewVisibility(R.id.widget_list, View.VISIBLE)
                         views.setViewVisibility(R.id.widget_image, View.GONE)
                         views.setViewVisibility(R.id.widget_placeholder, View.GONE)
                     }
                     else -> {
-                        views.setViewVisibility(R.id.widget_teks, View.GONE)
+                        views.setViewVisibility(R.id.widget_list, View.GONE)
                         val imgPath = atlet.optString(
                             if (mode == "radar") "radarImg" else "boxImg"
                         )
@@ -159,12 +167,12 @@ class WidgetProvider : HomeWidgetProvider() {
                 }
             } else {
                 views.setTextViewText(R.id.widget_nama, "Zona Beladiri")
-                views.setTextViewText(R.id.widget_detail, "Buka aplikasi untuk mulai")
+                views.setTextViewText(R.id.widget_detail, "Nama Murid:")
                 views.setTextViewText(R.id.widget_skor, "—")
                 views.setTextViewText(R.id.widget_peringkat, "")
                 views.setTextViewText(R.id.widget_info, "")
                 views.setViewVisibility(R.id.widget_image, View.GONE)
-                views.setViewVisibility(R.id.widget_teks, View.GONE)
+                views.setViewVisibility(R.id.widget_list, View.GONE)
                 views.setTextViewText(
                     R.id.widget_placeholder,
                     if (galat.isNotEmpty()) galat else "Belum ada data — tap + untuk input sesi"
@@ -180,7 +188,7 @@ class WidgetProvider : HomeWidgetProvider() {
             )
             for ((m, id) in modeIds) {
                 val aktif = m == mode || (mode !in modeIds && m == "box")
-                views.setInt(id, "setBackgroundColor", if (aktif) 0xFF5D3718.toInt() else 0x00000000)
+                views.setInt(id, "setBackgroundColor", if (aktif) 0xFF5D3718.toInt() else 0xFFFFF3D6.toInt())
                 views.setTextColor(id, if (aktif) 0xFFFFF3D6.toInt() else 0xFF5D3718.toInt())
             }
             views.setTextViewText(R.id.widget_update, if (update.isEmpty()) "" else "update $update")
@@ -189,14 +197,12 @@ class WidgetProvider : HomeWidgetProvider() {
                 R.id.widget_logo,
                 bukaApp(context, "dashboard", atlet?.optString("id"), 6)
             )
-            // Tap skor: pencarian nama murid auto-complete di aplikasi;
-            // nama dipilih -> widget mengikuti murid itu.
+            // Tap skor: search index nama murid scrollable di dalam
+            // widget (tanpa membuka halaman aplikasi); tap lagi menutup.
             views.setOnClickPendingIntent(
                 R.id.widget_skor_box,
-                bukaApp(context, "cari", atlet?.optString("id"), 10)
+                broadcast(context, ACTION_SKOR, 10)
             )
-            views.setOnClickPendingIntent(R.id.widget_prev, broadcast(context, ACTION_PREV, 1))
-            views.setOnClickPendingIntent(R.id.widget_next, broadcast(context, ACTION_NEXT, 2))
             views.setOnClickPendingIntent(R.id.widget_mode_box, broadcast(context, ACTION_MODE_BOX, 3))
             views.setOnClickPendingIntent(R.id.widget_mode_radar, broadcast(context, ACTION_MODE_RADAR, 7))
             views.setOnClickPendingIntent(R.id.widget_mode_review, broadcast(context, ACTION_MODE_REVIEW, 8))
@@ -222,7 +228,7 @@ class WidgetProvider : HomeWidgetProvider() {
         val maxW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 320)
         val lebarDp = max(minW, 1).coerceAtMost(max(maxW, minW))
         // Ruang nama = lebar widget - logo, prev/next, kotak skor, padding.
-        val ruang = max(60f, lebarDp - 238f)
+        val ruang = max(60f, lebarDp - 226f)
         val perHuruf = max(1, nama.length) * 0.60f
         return (ruang / perHuruf).coerceIn(9f, 17f)
     }
@@ -291,6 +297,31 @@ class WidgetProvider : HomeWidgetProvider() {
         return skala
     }
 
+    private fun pasangList(
+        context: Context, views: RemoteViews, widgetId: Int,
+        jenis: String, atletId: String, mode: String
+    ) {
+        val intent = Intent(context, WidgetListService::class.java).apply {
+            putExtra("jenis", jenis)
+            putExtra("atletId", atletId)
+            putExtra("mode", mode)
+            data = android.net.Uri.parse("zona://list/$jenis/$atletId/$mode")
+        }
+        views.setRemoteAdapter(R.id.widget_list, intent)
+        val template = Intent(context, WidgetProvider::class.java).apply {
+            action = ACTION_PILIH
+        }
+        views.setPendingIntentTemplate(
+            R.id.widget_list,
+            PendingIntent.getBroadcast(
+                context, 11, template,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+            )
+        )
+        AppWidgetManager.getInstance(context)
+            .notifyAppWidgetViewDataChanged(widgetId, R.id.widget_list)
+    }
+
     private fun broadcast(context: Context, action: String, code: Int): PendingIntent {
         val intent = Intent(context, WidgetProvider::class.java).apply { this.action = action }
         return PendingIntent.getBroadcast(
@@ -318,5 +349,7 @@ class WidgetProvider : HomeWidgetProvider() {
         const val ACTION_MODE_RADAR = "com.heruwngchn.addhmescrn.WIDGET_MODE_RADAR"
         const val ACTION_MODE_REVIEW = "com.heruwngchn.addhmescrn.WIDGET_MODE_REVIEW"
         const val ACTION_MODE_POLA = "com.heruwngchn.addhmescrn.WIDGET_MODE_POLA"
+        const val ACTION_SKOR = "com.heruwngchn.addhmescrn.WIDGET_SKOR"
+        const val ACTION_PILIH = "com.heruwngchn.addhmescrn.WIDGET_PILIH"
     }
 }

@@ -31,11 +31,18 @@
         <action android:name="com.heruwngchn.addhmescrn.WIDGET_PREV" />
         <action android:name="com.heruwngchn.addhmescrn.WIDGET_NEXT" />
         <action android:name="com.heruwngchn.addhmescrn.WIDGET_TOGGLE" />
+        <action android:name="com.heruwngchn.addhmescrn.WIDGET_SKOR" />
+        <action android:name="com.heruwngchn.addhmescrn.WIDGET_PILIH" />
     </intent-filter>
     <meta-data
         android:name="android.appwidget.provider"
         android:resource="@xml/widget_info" />
 </receiver>
+
+        <service
+            android:name=".WidgetListService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
 
         <meta-data
             android:name="flutterEmbedding"
