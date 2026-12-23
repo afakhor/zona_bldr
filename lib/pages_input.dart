@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
+import 'backup_bskr.dart';
 import 'charts.dart';
 import 'engine.dart';
 import 'isi_atlet.dart';
@@ -705,6 +706,22 @@ class PengaturanPage extends StatelessWidget {
         const SizedBox(height: 22),
         const Text('Backup & Restore', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
+            icon: const Icon(Icons.backup),
+            label: const Text('Backup .bskr'),
+            onPressed: () => backupBskr(context, store),
+          )),
+          const SizedBox(width: 10),
+          Expanded(child: FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
+            icon: const Icon(Icons.upload_file),
+            label: const Text('Upload .bskr'),
+            onPressed: () => uploadBskr(context, store),
+          )),
+        ]),
+        const SizedBox(height: 10),
         Row(children: [
           Expanded(child: OutlinedButton.icon(
             style: OutlinedButton.styleFrom(minimumSize: const Size(0, 52)),

@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'backup_bskr.dart';
 import 'cari_murid_page.dart';
 import 'pages.dart';
 import 'pages_input.dart';
@@ -244,6 +245,16 @@ class _ShellState extends State<Shell> {
         ),
         title: const Text('Zona Beladiri'),
         actions: [
+          IconButton(
+            tooltip: 'Backup .bskr',
+            icon: const Icon(Icons.backup),
+            onPressed: () => backupBskr(context, store),
+          ),
+          IconButton(
+            tooltip: 'Upload .bskr',
+            icon: const Icon(Icons.upload_file),
+            onPressed: () => uploadBskr(context, store),
+          ),
           IconButton(
             tooltip: 'Tema, master latihan, backup',
             icon: const Icon(Icons.settings),

@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'bskr.dart';
 import 'models.dart';
 
 const _kDataBaru = 'zona_bldr_v2';
@@ -78,6 +79,32 @@ class AppStore extends ChangeNotifier {
       };
 
   String eksporBackup() => jsonEncode(_keV2());
+
+  /// Kata kunci .bskr: seluruh data jadi satu file backup resmi.
+  String eksporBskr() => tulisBskr(IsiBskr(
+        atlet: atlet,
+        latihan: latihan,
+        sesi: sesi,
+        temaId: temaId,
+        atletTerpilihId: atletTerpilihId,
+        latihanTerakhirId: latihanTerakhirId,
+      ));
+
+  /// Terapkan isi .bskr: ganti data, simpan dulu (termasuk sinkron
+  /// widget) baru beri tahu UI — auto-save tidak menimpa hasil restore.
+  Future<void> terapkanBskr(IsiBskr isi) async {
+    atlet = isi.atlet;
+    latihan = isi.latihan;
+    sesi = isi.sesi;
+    temaId = isi.temaId;
+    atletTerpilihId =
+        atlet.any((a) => a.id == isi.atletTerpilihId)
+            ? isi.atletTerpilihId
+            : (atlet.isEmpty ? null : atlet.first.id);
+    latihanTerakhirId = isi.latihanTerakhirId;
+    await simpan();
+    notifyListeners();
+  }
 
   /// Restore format baru (v2) maupun format lama (list murid + riwayat).
   bool imporBackup(String teks) {
